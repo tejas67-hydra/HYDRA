@@ -348,10 +348,11 @@
         repetition_penalty: 1.08
       });
       const generated = Array.isArray(result) && result[0] ? result[0].generated_text : null;
+      const assistantMessages = Array.isArray(generated) ? generated.filter((message) => message.role === "assistant") : [];
       const answer = typeof generated === "string"
         ? generated
-        : Array.isArray(generated)
-          ? generated.filter((message) => message.role === "assistant").map((message) => message.content).join("\n")
+        : assistantMessages.length
+          ? assistantMessages[assistantMessages.length - 1].content
           : "";
       if (!answer.trim()) throw new Error("The local AI model returned an empty answer. Please try again.");
       return { replies: [], synthesis: answer.trim(), synthesisModel: "HYDRA LOCAL AI · NO KEY", synthesisError: null };
