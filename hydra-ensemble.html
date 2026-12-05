@@ -36,7 +36,7 @@
         radial-gradient(900px 500px at 50% -18%, rgba(139, 92, 246, .18), transparent 65%),
         #07030f;
     }
-    button, input, textarea { font: inherit; }
+    button, input, textarea, select { font: inherit; }
     button { cursor: pointer; }
     button:disabled { cursor: not-allowed; opacity: .48; }
     .topbar {
@@ -85,6 +85,26 @@
     .model-status { grid-column: 1 / -1; color: var(--mint); font-size: 9px; line-height: 1.6; overflow-wrap: anywhere; }
     .model-progress { width: 100%; height: 3px; margin-top: 5px; overflow: hidden; border-radius: 2px; background: rgba(192, 132, 252, .12); }
     .model-progress span { display: block; width: 0; height: 100%; background: var(--violet); transition: width .2s ease; }
+    .quick-tools { padding: 0 clamp(14px, 3vw, 32px); border-bottom: 1px solid var(--line); background: rgba(13, 7, 24, .45); }
+    .quick-tools details { max-width: 1200px; margin: 0 auto; }
+    .quick-tools summary { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; padding: 10px 0; color: var(--bright); cursor: pointer; list-style: none; }
+    .quick-tools summary::-webkit-details-marker { display: none; }
+    .quick-tools summary::before { content: "+"; color: var(--mint); font-size: 13px; }
+    .quick-tools details[open] summary::before { content: "−"; }
+    .quick-tools summary strong { font-size: 9px; letter-spacing: .1em; }
+    .quick-tools summary span, .quick-tool-count, .quick-tool-status { color: var(--muted); font-size: 8px; line-height: 1.5; }
+    .quick-tools-panel { padding: 0 0 11px; }
+    .quick-tool-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 220px); gap: 8px; margin-bottom: 8px; }
+    .quick-tool-filters label { display: flex; min-width: 0; flex-direction: column; gap: 4px; color: var(--muted); font-size: 8px; letter-spacing: .08em; }
+    .quick-tool-filters input, .quick-tool-filters select { width: 100%; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 5px; outline: none; background: rgba(4, 2, 10, .82); color: var(--text); font-size: 9px; }
+    .quick-tool-filters input:focus, .quick-tool-filters select:focus { border-color: var(--violet); box-shadow: 0 0 0 2px rgba(192, 132, 252, .1); }
+    .quick-tool-count { display: block; margin: 0 0 6px; }
+    .quick-tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 5px; max-height: 190px; overflow-y: auto; }
+    .quick-tool-button { display: flex; min-height: 40px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: rgba(25, 13, 43, .76); color: var(--text); text-align: left; }
+    .quick-tool-button:hover, .quick-tool-button:focus-visible { border-color: var(--violet); background: rgba(46, 22, 75, .72); outline: none; }
+    .quick-tool-button strong { font-size: 8px; }
+    .quick-tool-button small { color: var(--muted); font-size: 7px; }
+    .quick-tool-status { min-height: 1.5em; margin: 7px 0 0; }
     .field { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
     .field span { letter-spacing: .1em; }
     .field input, .composer textarea {
@@ -158,6 +178,7 @@
     @media (max-width: 650px) {
       .settings { grid-template-columns: 1fr; }
       .settings-intro { grid-column: auto; }
+      .quick-tool-filters { grid-template-columns: 1fr; }
       .status { max-width: 110px; font-size: 8px; }
       .composer-bottom { align-items: flex-start; flex-direction: column; }
       .composer-actions { align-self: flex-end; }
@@ -185,6 +206,32 @@
       <span id="modelStatusText">LOCAL MODEL · DOWNLOADS ON FIRST USE (~260 MB ON GPU; ~370 MB ON CPU)</span>
       <div class="model-progress" aria-hidden="true"><span id="modelProgress"></span></div>
     </div>
+  </section>
+
+  <section class="quick-tools" aria-label="AI quick actions">
+    <details id="quickTools">
+      <summary><strong>50 LOCAL AI ACTIONS</strong><span>Search, filter, then choose an action · Ctrl/⌘+Shift+K</span></summary>
+      <div class="quick-tools-panel">
+        <div class="quick-tool-filters">
+          <label for="quickToolSearch">SEARCH ACTIONS
+            <input id="quickToolSearch" type="search" placeholder="Try “summarize” or “debug”..." autocomplete="off" />
+          </label>
+          <label for="quickToolCategory">CATEGORY
+            <select id="quickToolCategory">
+              <option value="all">All categories</option>
+              <option value="Writing">Writing</option>
+              <option value="Learning">Learning</option>
+              <option value="Planning">Planning</option>
+              <option value="Coding">Coding</option>
+              <option value="Everyday">Everyday</option>
+            </select>
+          </label>
+        </div>
+        <span class="quick-tool-count" id="quickToolCount" aria-live="polite"></span>
+        <div class="quick-tool-grid" id="quickToolList" aria-label="Available AI actions"></div>
+        <p class="quick-tool-status" id="quickToolStatus" role="status" aria-live="polite">Actions run on the local model. Nothing is sent to a service.</p>
+      </div>
+    </details>
   </section>
 
   <main class="conversation" id="conversation" aria-live="polite">
@@ -234,8 +281,66 @@
       modelProgress: document.getElementById("modelProgress"),
       sendButton: document.getElementById("sendButton"),
       newConversation: document.getElementById("newConversation"),
-      composer: document.getElementById("composer")
+      composer: document.getElementById("composer"),
+      quickTools: document.getElementById("quickTools"),
+      quickToolSearch: document.getElementById("quickToolSearch"),
+      quickToolCategory: document.getElementById("quickToolCategory"),
+      quickToolCount: document.getElementById("quickToolCount"),
+      quickToolList: document.getElementById("quickToolList"),
+      quickToolStatus: document.getElementById("quickToolStatus")
     };
+    const quickActions = [
+      { title: "Summarize", category: "Writing", prompt: "Summarize the provided material in five concise bullet points. Preserve important facts and do not invent details." },
+      { title: "Simplify language", category: "Writing", prompt: "Rewrite the provided text in plain language for a general reader without changing its meaning." },
+      { title: "Make concise", category: "Writing", prompt: "Rewrite the provided text to be shorter and clearer while preserving every important point." },
+      { title: "Expand with detail", category: "Writing", prompt: "Expand the provided draft with useful detail while keeping its meaning and avoiding invented facts." },
+      { title: "Proofread", category: "Writing", prompt: "Correct spelling, grammar, and punctuation in the provided text. Return the corrected text, then briefly list notable changes." },
+      { title: "Formal tone", category: "Writing", prompt: "Rewrite the provided text in a polished, professional tone without changing its meaning." },
+      { title: "Friendly tone", category: "Writing", prompt: "Rewrite the provided text to sound warm and friendly while staying clear and respectful." },
+      { title: "Persuasive draft", category: "Writing", prompt: "Improve the provided draft so its reasoning is clear and persuasive. Do not add unsupported claims." },
+      { title: "Brainstorm titles", category: "Writing", prompt: "Suggest ten distinct, accurate titles for the provided material, with a mix of direct and creative options." },
+      { title: "Continue a draft", category: "Writing", prompt: "Continue the provided draft in a consistent style. Do not contradict the details already present." },
+      { title: "Explain simply", category: "Learning", prompt: "Explain the provided topic in simple language for a beginner, using a short example." },
+      { title: "Explain in depth", category: "Learning", prompt: "Give a structured, in-depth explanation of the provided topic. Define key terms and state any uncertainty." },
+      { title: "Step-by-step guide", category: "Learning", prompt: "Turn the provided task or topic into a numbered, beginner-friendly step-by-step guide." },
+      { title: "Use an analogy", category: "Learning", prompt: "Explain the provided concept using one accurate everyday analogy, then note where the analogy has limits." },
+      { title: "Quiz me", category: "Learning", prompt: "Create five questions about the provided topic. Ask one question at a time and wait for my answer before revealing solutions." },
+      { title: "Make flashcards", category: "Learning", prompt: "Create up to ten study flashcards from the provided material in Question / Answer format. Use only its facts." },
+      { title: "Study plan", category: "Learning", prompt: "Create a practical study plan for the provided topic and time available. If essential details are missing, ask me first." },
+      { title: "Compare concepts", category: "Learning", prompt: "Compare the concepts in the provided text using a concise table, then explain their most important difference." },
+      { title: "Socratic tutor", category: "Learning", prompt: "Tutor me on the provided topic by asking one guiding question at a time instead of giving away the full answer." },
+      { title: "Key takeaways", category: "Learning", prompt: "Extract the five most important takeaways from the provided material and explain why each matters." },
+      { title: "Break into tasks", category: "Planning", prompt: "Break the provided goal into small, ordered tasks with a clear first step and a practical definition of done." },
+      { title: "Prioritize tasks", category: "Planning", prompt: "Prioritize the provided tasks by urgency and impact. Explain assumptions and identify what can wait." },
+      { title: "Build a checklist", category: "Planning", prompt: "Turn the provided requirements into a concise, actionable checklist grouped by phase." },
+      { title: "Draft a schedule", category: "Planning", prompt: "Create a realistic schedule from the provided tasks and time constraints. Include breaks and flag impossible timing." },
+      { title: "Meeting summary", category: "Planning", prompt: "Turn the provided meeting notes into a short summary with decisions, open questions, and next steps." },
+      { title: "Extract action items", category: "Planning", prompt: "Extract action items from the provided text. For each, include owner and due date only when explicitly stated." },
+      { title: "Pros and cons", category: "Planning", prompt: "List the strongest practical pros and cons of the options in the provided text. Do not assume missing facts." },
+      { title: "Decision matrix", category: "Planning", prompt: "Build a simple decision matrix for the options and criteria provided. State any criteria or weights you had to assume." },
+      { title: "Risk review", category: "Planning", prompt: "Identify likely risks in the provided plan, rate likelihood and impact qualitatively, and suggest mitigations." },
+      { title: "Brainstorm solutions", category: "Planning", prompt: "Generate ten distinct, feasible approaches to the provided challenge, including low-effort and unconventional ideas." },
+      { title: "Explain code", category: "Coding", prompt: "Explain the provided code in plain language, covering its inputs, outputs, and important control flow. Do not claim to run it." },
+      { title: "Review code", category: "Coding", prompt: "Review the provided code for likely correctness, readability, and edge-case issues. Rank findings by impact and cite relevant snippets." },
+      { title: "Debug guide", category: "Coding", prompt: "Analyze the provided code and error details. Suggest a short, ordered debugging plan and distinguish evidence from guesses." },
+      { title: "Generate tests", category: "Coding", prompt: "Suggest focused tests for the provided code, including normal behavior, boundary cases, and failure handling." },
+      { title: "Document code", category: "Coding", prompt: "Write concise documentation for the provided code: purpose, parameters, return value, and notable side effects." },
+      { title: "Refactor ideas", category: "Coding", prompt: "Suggest small, behavior-preserving refactors for the provided code. Explain each suggestion; do not claim changes were applied." },
+      { title: "Write pseudocode", category: "Coding", prompt: "Convert the described algorithm or code into clear, language-neutral pseudocode." },
+      { title: "Regex helper", category: "Coding", prompt: "Help design a regular expression for the stated requirement. Explain each part and provide a few matching and non-matching examples." },
+      { title: "Explain SQL", category: "Coding", prompt: "Explain the provided SQL query and identify any assumptions or potentially risky operations. Do not execute or modify data." },
+      { title: "Shape JSON", category: "Coding", prompt: "Convert the provided structured information into valid JSON only. Preserve values; if required information is ambiguous, ask a clarifying question instead." },
+      { title: "Translate text", category: "Everyday", prompt: "Translate the provided text into the target language I specify. Preserve tone and explain any phrase that has no direct equivalent." },
+      { title: "Draft an email", category: "Everyday", prompt: "Draft a clear email from the details provided. Use a sensible subject and do not invent names, dates, or commitments." },
+      { title: "Write a reply", category: "Everyday", prompt: "Draft a concise, respectful reply to the message provided, matching the tone and goal I specify." },
+      { title: "Interview practice", category: "Everyday", prompt: "Run a mock interview for the role or topic provided. Ask one question at a time, wait for my answer, then give constructive feedback." },
+      { title: "Practice a conversation", category: "Everyday", prompt: "Role-play the situation I describe. Stay in character, keep it respectful, and pause for my response each turn." },
+      { title: "Recipe ideas", category: "Everyday", prompt: "Suggest a simple recipe using the ingredients and dietary constraints I provide. Flag common allergens and ask if critical constraints are missing." },
+      { title: "Packing checklist", category: "Everyday", prompt: "Create a practical packing checklist for the destination, duration, weather, and activities I provide." },
+      { title: "Budget outline", category: "Everyday", prompt: "Organize the expenses and limits I provide into a simple budget outline. State assumptions; this is general information, not financial advice." },
+      { title: "Both sides of a debate", category: "Everyday", prompt: "Present the strongest good-faith arguments on both sides of the provided question, then list evidence that would help evaluate them." },
+      { title: "Extract key details", category: "Everyday", prompt: "Extract the names, dates, places, amounts, and key claims explicitly present in the provided text. Mark missing details as unknown." }
+    ];
 
     function showError(message) {
       elements.error.textContent = message;
@@ -265,6 +370,52 @@
       if (className) element.className = className;
       if (text !== undefined) element.textContent = text;
       return element;
+    }
+
+    function renderQuickActions() {
+      const query = elements.quickToolSearch.value.trim().toLowerCase();
+      const category = elements.quickToolCategory.value;
+      const matches = quickActions.filter((action) =>
+        (category === "all" || action.category === category) &&
+        (!query || `${action.title} ${action.category} ${action.prompt}`.toLowerCase().includes(query)));
+      elements.quickToolList.replaceChildren();
+      matches.forEach((action) => {
+        const button = makeElement("button", "quick-tool-button");
+        button.type = "button";
+        button.setAttribute("aria-label", `${action.title}, ${action.category} action`);
+        button.append(makeElement("strong", "", action.title));
+        button.append(makeElement("small", "", action.category));
+        button.addEventListener("click", () => useQuickAction(action));
+        elements.quickToolList.append(button);
+      });
+      elements.quickToolCount.textContent = `${matches.length} of ${quickActions.length} actions`;
+    }
+
+    function useQuickAction(action) {
+      if (busy) {
+        elements.quickToolStatus.textContent = "Wait for the current response to finish before starting another action.";
+        return;
+      }
+      const draft = elements.prompt.value.trim();
+      const command = draft
+        ? `${action.prompt}\n\nInput to work on:\n${draft}`
+        : conversation.length
+          ? `${action.prompt}\n\nUse the conversation above as context.`
+          : `${action.prompt}\n\n`;
+      if (!draft && !conversation.length) {
+        elements.prompt.value = command;
+        elements.prompt.focus();
+        elements.prompt.setSelectionRange(command.length, command.length);
+        elements.quickToolStatus.textContent = `${action.title} is ready. Add a topic or text after the instruction, then send.`;
+        return;
+      }
+      if (command.length > 12000) {
+        showError("This action would exceed the 12,000-character prompt limit. Shorten your text and try again.");
+        return;
+      }
+      elements.prompt.value = command;
+      elements.quickToolStatus.textContent = `${action.title} sent to the local model.`;
+      elements.composer.requestSubmit();
     }
 
     function render() {
@@ -643,7 +794,17 @@
         elements.composer.requestSubmit();
       }
     });
+    elements.quickToolSearch.addEventListener("input", renderQuickActions);
+    elements.quickToolCategory.addEventListener("change", renderQuickActions);
+    document.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        elements.quickTools.open = true;
+        elements.quickToolSearch.focus();
+      }
+    });
     elements.composer.addEventListener("submit", sendMessage);
+    renderQuickActions();
     render();
   </script>
 </body>
