@@ -463,6 +463,7 @@
         return;
       }
       const userMessage = { role: "user", content: text };
+      const browserDraft = getBrowserDraft(text);
       const requestMessages = [...conversation, userMessage].slice(-12).map((message) => message.role === "user"
         ? { role: message.role, content: message.content }
         : { role: message.role, content: message.result.synthesis || message.result.replies.find((reply) => reply.answer)?.answer || "" })
@@ -482,8 +483,15 @@
 
       try {
         await speechInterruption;
-        const result = await createLocalReply(requestMessages);
-        result.browserDraft = getBrowserDraft(text);
+        const result = browserDraft
+          ? {
+            replies: [],
+            synthesis: `I can prepare “${browserDraft}” in an open tab after you choose the tab and approve.`,
+            synthesisModel: "HYDRA ACTION · REVIEW REQUIRED",
+            synthesisError: null
+          }
+          : await createLocalReply(requestMessages);
+        result.browserDraft = browserDraft;
         conversation.push({ role: "assistant", result });
         render();
         interruptionPending = false;
