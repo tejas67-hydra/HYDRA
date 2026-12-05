@@ -26,6 +26,7 @@
     }
 
     * { box-sizing: border-box; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     body {
       min-width: 0;
       min-height: 100vh;
@@ -171,6 +172,10 @@
     .composer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; }
     .composer-bottom > span, .disclaimer { color: var(--muted); font-size: 8px; line-height: 1.5; }
     .composer-actions { display: flex; align-items: center; gap: 7px; }
+    .voice-language { max-width: 115px; height: 29px; padding: 0 5px; border: 1px solid var(--line); border-radius: 5px; background: rgba(4, 2, 10, .82); color: var(--bright); font-size: 8px; }
+    .voice-input-button { padding: 7px 9px; border: 1px solid rgba(124, 247, 200, .42); border-radius: 5px; background: rgba(9, 28, 25, .6); color: var(--mint); font-size: 9px; }
+    .voice-input-button[aria-pressed="true"] { border-color: var(--danger); background: rgba(58, 12, 29, .6); color: #ffc0cf; }
+    .voice-input-status { width: min(850px, 100%); min-height: 1.5em; margin: 6px auto 0; color: var(--muted); font-size: 8px; line-height: 1.5; }
     .attach-button { position: relative; padding: 6px 9px; font-size: 9px; cursor: pointer; }
     .attach-button input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
     .composer button[type="submit"] { padding: 7px 12px; background: linear-gradient(135deg, #6e36a4, #321751); font-size: 10px; font-weight: 700; }
@@ -182,6 +187,7 @@
       .status { max-width: 110px; font-size: 8px; }
       .composer-bottom { align-items: flex-start; flex-direction: column; }
       .composer-actions { align-self: flex-end; }
+      .voice-language { max-width: 104px; }
     }
   </style>
 </head>
@@ -251,10 +257,23 @@
       <div class="composer-bottom">
         <span>Enter to send · Shift + Enter for a new line</span>
         <div class="composer-actions">
+          <label class="sr-only" for="voiceInputLanguage">Speech input language</label>
+          <select class="voice-language" id="voiceInputLanguage" aria-label="Speech input language">
+            <option value="">Browser default</option>
+            <option value="en-IN">English (India)</option>
+            <option value="hi-IN">Hindi (India)</option>
+            <option value="en-US">English (US)</option>
+            <option value="en-GB">English (UK)</option>
+            <option value="es-ES">Spanish</option>
+            <option value="fr-FR">French</option>
+          </select>
+          <button class="voice-input-button" type="button" id="voiceInputButton" aria-label="Start speech input" aria-pressed="false" aria-controls="prompt" aria-describedby="voiceInputHelp">🎙 SPEAK</button>
           <button type="submit" id="sendButton">SEND ↗</button>
         </div>
       </div>
     </form>
+    <p class="voice-input-status" id="voiceInputStatus" role="status" aria-live="polite">Voice input uses your browser’s speech recognizer. Audio handling depends on your browser; the transcript is sent to HYDRA’s local model.</p>
+    <span class="sr-only" id="voiceInputHelp">Press to speak one prompt. HYDRA sends the final transcription when recognition ends. Press Escape to cancel.</span>
     <p class="disclaimer">Chat prompts run locally. If ElevenLabs voice is configured, reply text is sent to ElevenLabs for speech; otherwise browser speech is used. Browser actions only prepare a draft after your approval and never send it.</p>
   </footer>
 
@@ -269,6 +288,8 @@
     let interruptionTimer = null;
     let settleInterruption = null;
     let interruptionPromise = null;
+    let voiceCapture = null;
+    let voiceStarting = false;
     let textGenerator = null;
     let modelLoadPromise = null;
     const elements = {
@@ -287,7 +308,10 @@
       quickToolCategory: document.getElementById("quickToolCategory"),
       quickToolCount: document.getElementById("quickToolCount"),
       quickToolList: document.getElementById("quickToolList"),
-      quickToolStatus: document.getElementById("quickToolStatus")
+      quickToolStatus: document.getElementById("quickToolStatus"),
+      voiceInputLanguage: document.getElementById("voiceInputLanguage"),
+      voiceInputButton: document.getElementById("voiceInputButton"),
+      voiceInputStatus: document.getElementById("voiceInputStatus")
     };
     const quickActions = [
       { title: "Summarize", category: "Writing", prompt: "Summarize the provided material in five concise bullet points. Preserve important facts and do not invent details." },
@@ -345,6 +369,143 @@
     function showError(message) {
       elements.error.textContent = message;
       elements.error.hidden = !message;
+    }
+
+    function setVoiceInputButton(active) {
+      elements.voiceInputButton.textContent = active ? "■ STOP & SEND" : "🎙 SPEAK";
+      elements.voiceInputButton.setAttribute("aria-label", active ? "Stop speech input and send transcript" : "Start speech input");
+      elements.voiceInputButton.setAttribute("aria-pressed", String(active));
+      elements.voiceInputButton.disabled = voiceStarting;
+    }
+
+    function appendVoiceTranscript(baseText, transcript) {
+      if (!baseText) return transcript;
+      return `${baseText}${/\s$/.test(baseText) ? "" : "\n"}${transcript}`;
+    }
+
+    function speechRecognitionError(error) {
+      switch (error) {
+        case "not-allowed":
+        case "service-not-allowed":
+          return "Microphone or speech permission was denied. Allow access in your browser settings and try again.";
+        case "audio-capture":
+          return "No microphone was found. Connect a microphone and try again.";
+        case "no-speech":
+          return "No speech was detected. Try again.";
+        case "network":
+          return "The browser speech-recognition service is unavailable. Check your connection and try again.";
+        case "language-not-supported":
+          return "That speech language is not supported by this browser.";
+        default:
+          return `Speech recognition failed (${error || "unknown error"}). Try again.`;
+      }
+    }
+
+    function cancelVoiceInput() {
+      const capture = voiceCapture;
+      if (!capture) return;
+      voiceCapture = null;
+      elements.prompt.value = capture.baseText;
+      setVoiceInputButton(false);
+      elements.voiceInputStatus.textContent = "Voice input cancelled; the transcript was discarded.";
+      try {
+        capture.recognition.abort();
+      } catch (error) {
+        elements.voiceInputStatus.textContent = `Could not stop microphone capture: ${String(error)}`;
+      }
+    }
+
+    async function startVoiceInput() {
+      if (voiceStarting || voiceCapture) return;
+      if (busy) {
+        elements.voiceInputStatus.textContent = "Wait for HYDRA’s current response to finish before starting voice input.";
+        return;
+      }
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (typeof SpeechRecognition !== "function") {
+        elements.voiceInputStatus.textContent = "Speech input is not supported in this browser. Try a current version of Chrome or Edge, or type your prompt.";
+        return;
+      }
+
+      voiceStarting = true;
+      setVoiceInputButton(false);
+      elements.voiceInputButton.disabled = true;
+      elements.voiceInputStatus.textContent = "Preparing the microphone. Your browser may ask for permission.";
+      let recognition;
+      let capture;
+      try {
+        await interruptSpeech();
+        recognition = new SpeechRecognition();
+        capture = {
+          recognition,
+          baseText: elements.prompt.value,
+          finalTranscript: "",
+          interimTranscript: ""
+        };
+        voiceCapture = capture;
+        recognition.lang = elements.voiceInputLanguage.value || navigator.language || "en-US";
+        recognition.continuous = false;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+        recognition.onstart = () => {
+          if (voiceCapture !== capture) return;
+          setVoiceInputButton(true);
+          elements.voiceInputStatus.textContent = "Listening… speak one prompt. It will be sent when speech recognition ends.";
+        };
+        recognition.onresult = (event) => {
+          if (voiceCapture !== capture) return;
+          capture.interimTranscript = "";
+          for (let index = event.resultIndex; index < event.results.length; index += 1) {
+            const result = event.results[index];
+            const transcript = result[0] && result[0].transcript ? result[0].transcript.trim() : "";
+            if (!transcript) continue;
+            if (result.isFinal) {
+              capture.finalTranscript = [capture.finalTranscript.trim(), transcript].filter(Boolean).join(" ");
+            } else {
+              capture.interimTranscript = [capture.interimTranscript.trim(), transcript].filter(Boolean).join(" ");
+            }
+          }
+          const visibleTranscript = [capture.finalTranscript, capture.interimTranscript].filter(Boolean).join(" ");
+          elements.prompt.value = appendVoiceTranscript(capture.baseText, visibleTranscript);
+          elements.voiceInputStatus.textContent = capture.interimTranscript
+            ? `Listening… ${capture.interimTranscript}`
+            : "Speech recognized. Finishing transcription…";
+        };
+        recognition.onerror = (event) => {
+          if (voiceCapture !== capture) return;
+          voiceCapture = null;
+          elements.prompt.value = capture.baseText;
+          setVoiceInputButton(false);
+          elements.voiceInputStatus.textContent = speechRecognitionError(event.error);
+        };
+        recognition.onend = () => {
+          if (voiceCapture !== capture) return;
+          voiceCapture = null;
+          setVoiceInputButton(false);
+          const transcript = capture.finalTranscript.trim();
+          if (!transcript) {
+            elements.prompt.value = capture.baseText;
+            elements.voiceInputStatus.textContent = "No final transcription was received. Try speaking again.";
+            return;
+          }
+          elements.prompt.value = appendVoiceTranscript(capture.baseText, transcript);
+          elements.voiceInputStatus.textContent = "Transcription sent to HYDRA’s local model.";
+          elements.composer.requestSubmit();
+        };
+        setVoiceInputButton(true);
+        elements.voiceInputStatus.textContent = "Listening… speak one prompt.";
+        recognition.start();
+      } catch (error) {
+        if (voiceCapture === capture) {
+          voiceCapture = null;
+          if (capture) elements.prompt.value = capture.baseText;
+        }
+        setVoiceInputButton(false);
+        elements.voiceInputStatus.textContent = `Could not start speech input: ${String(error)}`;
+      } finally {
+        voiceStarting = false;
+        elements.voiceInputButton.disabled = false;
+      }
     }
 
     window.addEventListener("message", (event) => {
@@ -796,7 +957,30 @@
     });
     elements.quickToolSearch.addEventListener("input", renderQuickActions);
     elements.quickToolCategory.addEventListener("change", renderQuickActions);
+    if (Array.from(elements.voiceInputLanguage.options).some((option) => option.value === navigator.language)) {
+      elements.voiceInputLanguage.value = navigator.language;
+    }
+    elements.voiceInputButton.addEventListener("click", () => {
+      if (!voiceCapture) {
+        startVoiceInput();
+        return;
+      }
+      const capture = voiceCapture;
+      elements.voiceInputButton.disabled = true;
+      elements.voiceInputStatus.textContent = "Finishing transcription… the final words will be sent to HYDRA.";
+      try {
+        capture.recognition.stop();
+      } catch (error) {
+        elements.voiceInputButton.disabled = false;
+        elements.voiceInputStatus.textContent = `Could not stop speech input: ${String(error)}`;
+      }
+    });
     document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && voiceCapture) {
+        event.preventDefault();
+        cancelVoiceInput();
+        return;
+      }
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         elements.quickTools.open = true;
