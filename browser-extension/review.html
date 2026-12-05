@@ -14,17 +14,26 @@
     .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
     button { padding: 10px 14px; border: 1px solid #9c68cc; border-radius: 7px; color: white; background: #39214d; cursor: pointer; }
     button:disabled { opacity: .6; cursor: wait; }
+    label { display: block; margin-top: 16px; font-size: 13px; }
+    select { width: 100%; margin-top: 6px; padding: 10px; border: 1px solid #59416f; border-radius: 7px; color: #f1e5ff; background: #10091b; }
   </style>
 </head>
 <body>
   <main>
-    <h1>Review HYDRA’s ChatGPT draft</h1>
-    <p>HYDRA is asking to put this text into an empty ChatGPT composer:</p>
+    <h1>Review HYDRA’s browser draft</h1>
+    <p>HYDRA is asking to put this text into a field on an already-open website:</p>
     <p id="draft">Loading draft…</p>
-    <p class="note">Nothing will be submitted. HYDRA will not press Send. You can review or edit the draft in ChatGPT yourself.</p>
+    <p class="note">Choose the open tab and text field. The extension requests permission only for that site. It will fill an empty field and never submit or send anything.</p>
+    <label for="targetTab">Already-open website</label>
+    <select id="targetTab" disabled></select>
     <div class="actions">
-      <button id="confirm" type="button" disabled>Open ChatGPT and prepare draft</button>
-      <button id="cancel" type="button">Cancel</button>
+      <button id="inspect" type="button" disabled>Grant site access & find fields</button>
+    </div>
+    <label id="fieldLabel" for="targetField" hidden>Text field to fill</label>
+    <select id="targetField" disabled hidden></select>
+    <div class="actions">
+      <button id="fill" type="button" disabled hidden>Fill selected field</button>
+      <button id="cancel" type="button" disabled>Cancel</button>
     </div>
     <p id="status" role="status" aria-live="polite"></p>
   </main>

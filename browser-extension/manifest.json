@@ -2,23 +2,17 @@
   "manifest_version": 3,
   "name": "HYDRA Browser Helper",
   "version": "1.0.0",
-  "description": "Prepare user-approved ChatGPT drafts from HYDRA. It never submits messages.",
-  "permissions": ["tabs", "storage"],
+  "description": "Prepare user-approved text drafts in a website tab selected by the user. It never submits messages.",
+  "permissions": ["tabs", "storage", "scripting"],
   "host_permissions": [
-    "https://tejas67-hydra.github.io/HYDRA/*",
-    "https://chatgpt.com/*",
-    "https://chat.openai.com/*"
+    "https://tejas67-hydra.github.io/HYDRA/*"
   ],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "content_scripts": [
     {
       "matches": ["https://tejas67-hydra.github.io/HYDRA/*"],
       "js": ["hydra-bridge.js"],
       "all_frames": true,
-      "run_at": "document_idle"
-    },
-    {
-      "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
-      "js": ["chatgpt-content.js"],
       "run_at": "document_idle"
     }
   ],

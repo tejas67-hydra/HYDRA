@@ -214,6 +214,14 @@
   <script type="module">
     const conversation = [];
     let busy = false;
+    let voicePlaying = false;
+    let activeSpeechId = null;
+    let localSpeechToken = 0;
+    let interruptionPending = false;
+    let interruptionId = null;
+    let interruptionTimer = null;
+    let settleInterruption = null;
+    let interruptionPromise = null;
     let textGenerator = null;
     let modelLoadPromise = null;
     const elements = {
@@ -233,6 +241,24 @@
       elements.error.textContent = message;
       elements.error.hidden = !message;
     }
+
+    window.addEventListener("message", (event) => {
+      if (event.source !== window.parent || event.origin !== location.origin) return;
+      const message = event.data;
+      if (!message || message.source !== "hydra-parent") return;
+      if (message.type === "HYDRA_AI_SPEECH_STARTED") {
+        activeSpeechId = message.requestId;
+        voicePlaying = true;
+      } else if (message.type === "HYDRA_AI_SPEECH_FINISHED" || message.type === "HYDRA_AI_SPEECH_INTERRUPTED") {
+        if (activeSpeechId === message.requestId) {
+          activeSpeechId = null;
+          voicePlaying = false;
+        }
+        if (message.type === "HYDRA_AI_SPEECH_FINISHED" && interruptionId === message.requestId && settleInterruption) {
+          settleInterruption();
+        }
+      }
+    });
 
     function makeElement(tag, className, text) {
       const element = document.createElement(tag);
@@ -270,11 +296,11 @@
           article.append(makeElement("p", "no-synthesis", "HYDRA could not prepare a reply. Check the local model status and try again."));
         }
 
-        if (message.result.chatGPTDraft) {
+        if (message.result.browserDraft) {
           const action = makeElement("section", "browser-action");
-          action.append(makeElement("span", "role", "CHATGPT DRAFT · REVIEW REQUIRED"));
-          action.append(makeElement("p", "", `Prepare this message in ChatGPT: “${message.result.chatGPTDraft}”`));
-          action.append(makeElement("p", "action-note", "HYDRA will open ChatGPT and fill an empty composer only. It will not press Send."));
+          action.append(makeElement("span", "role", "BROWSER DRAFT · REVIEW REQUIRED"));
+          action.append(makeElement("p", "", `Prepare this message in an already-open website: “${message.result.browserDraft}”`));
+          action.append(makeElement("p", "action-note", "Choose the tab and text field in the review page. HYDRA fills empty fields only and never submits."));
           const instructions = makeElement("a", "", "Chrome/Edge helper setup");
           instructions.href = "https://github.com/tejas67-hydra/HYDRA/tree/master/browser-extension";
           instructions.target = "_blank";
@@ -282,9 +308,9 @@
           action.append(instructions);
           const prepareButton = makeElement("button", "action-button", "REVIEW & PREPARE DRAFT");
           prepareButton.type = "button";
-          prepareButton.disabled = Boolean(message.result.chatGPTRequestPending);
-          const actionStatus = makeElement("span", "action-status", message.result.chatGPTStatus || "You can cancel before anything is typed.");
-          prepareButton.addEventListener("click", () => requestChatGPTDraft(message.result));
+          prepareButton.disabled = Boolean(message.result.browserRequestPending);
+          const actionStatus = makeElement("span", "action-status", message.result.browserStatus || "You can cancel before anything is typed.");
+          prepareButton.addEventListener("click", () => requestBrowserDraft(message.result));
           action.append(prepareButton, actionStatus);
           article.append(action);
         }
@@ -381,16 +407,21 @@
       return { replies: [], synthesis: answer.trim(), synthesisModel: "HYDRA LOCAL AI · NO KEY", synthesisError: null };
     }
 
-    function getChatGPTDraft(text) {
-      const match = /^\s*(?:say|tell|message|ask)\s+(?:chatgpt|chat\s*gpt)\s+(?:to\s+)?([\s\S]{1,1000})\s*$/i.exec(text);
+    function getBrowserDraft(text) {
+      const patterns = [
+        /^\s*(?:say|tell|message|ask)\s+(?:chatgpt|chat\s*gpt)\s+(?:to\s+)?([\s\S]{1,1000})\s*$/i,
+        /^\s*(?:say|tell|message|ask|type|write|put)\s+([\s\S]{1,1000}?)\s+(?:in|into|on)\s+(?:(?:the|an?)\s+)?(?:currently\s+)?open\s+tab\s*$/i,
+        /^\s*(?:type|write|put)\s+(?:(?:this)\s+)?(?:in|into)\s+(?:(?:the|an?)\s+)?open\s+tab\s*:\s*([\s\S]{1,1000})\s*$/i
+      ];
+      const match = patterns.map((pattern) => pattern.exec(text)).find(Boolean);
       if (!match) return null;
       const draft = match[1].trim().replace(/^[“"]|[”"]$/g, "");
       if (!draft) return null;
       return /\(said by hydra\)\s*$/i.test(draft) ? draft : `${draft} (said by HYDRA)`;
     }
 
-    function requestChatGPTDraft(result) {
-      if (result.chatGPTRequestPending) return;
+    function requestBrowserDraft(result) {
+      if (result.browserRequestPending) return;
       const requestId = crypto.randomUUID();
       let completed = false;
       const finish = (ok, message) => {
@@ -398,8 +429,8 @@
         completed = true;
         clearTimeout(timeout);
         window.removeEventListener("message", onReply);
-        result.chatGPTRequestPending = false;
-        result.chatGPTStatus = message;
+        result.browserRequestPending = false;
+        result.browserStatus = message;
         render();
       };
       const onReply = (event) => {
@@ -407,17 +438,17 @@
         const data = event.data;
         if (!data || data.source !== "hydra-browser-helper" || data.requestId !== requestId) return;
         finish(Boolean(data.ok), data.ok
-          ? "Review the confirmation tab. ChatGPT will not submit this message."
+          ? "Review the helper tab, choose a website and field, then confirm. Nothing is submitted."
           : (data.error || "The browser helper could not prepare the draft."));
       };
-      result.chatGPTRequestPending = true;
-      result.chatGPTStatus = "Waiting for the HYDRA Chrome/Edge helper…";
+      result.browserRequestPending = true;
+      result.browserStatus = "Waiting for the HYDRA Chrome/Edge helper…";
       render();
       window.addEventListener("message", onReply);
       const timeout = setTimeout(() => finish(false, "The browser helper is not installed or enabled."), 2500);
       window.postMessage({
         source: "hydra-ai",
-        type: "HYDRA_CHATGPT_DRAFT_REQUEST",
+        type: "HYDRA_BROWSER_DRAFT_REQUEST",
         requestId,
         text
       }, location.origin);
@@ -442,6 +473,7 @@
         return;
       }
 
+      const speechInterruption = interruptSpeech();
       conversation.push(userMessage);
       elements.prompt.value = "";
       busy = true;
@@ -449,10 +481,12 @@
       render();
 
       try {
+        await speechInterruption;
         const result = await createLocalReply(requestMessages);
-        result.chatGPTDraft = getChatGPTDraft(text);
+        result.browserDraft = getBrowserDraft(text);
         conversation.push({ role: "assistant", result });
         render();
+        interruptionPending = false;
         speak(result.synthesis);
       } catch (error) {
         showError(String(error));
@@ -476,12 +510,28 @@
       }
       showError("");
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.onerror = (event) => showError(`Voice playback failed: ${event.error}.`);
+      const token = ++localSpeechToken;
+      voicePlaying = true;
+      activeSpeechId = null;
+      const finish = () => {
+        if (token === localSpeechToken) {
+          voicePlaying = false;
+          if (interruptionId === "local-wait" && settleInterruption) settleInterruption();
+        }
+      };
+      utterance.onend = finish;
+      utterance.onerror = (event) => {
+        finish();
+        if (event.error !== "interrupted" && event.error !== "canceled") {
+          showError(`Voice playback failed: ${event.error}.`);
+        }
+      };
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(utterance);
     }
 
     function speak(text) {
+      interruptionPending = false;
       if (text.length > 12000) {
         showError("Speech text must stay under 12,000 characters.");
         return;
@@ -502,6 +552,8 @@
 
       const requestId = crypto.randomUUID();
       let started = false;
+      activeSpeechId = requestId;
+      voicePlaying = true;
       const onStarted = (event) => {
         const data = event.data;
         if (event.source !== window.parent || event.origin !== location.origin ||
@@ -514,19 +566,69 @@
       window.addEventListener("message", onStarted);
       const timeout = setTimeout(() => {
         window.removeEventListener("message", onStarted);
-        if (!started) speakLocally(text);
+        if (!started) {
+          activeSpeechId = null;
+          speakLocally(text);
+        }
       }, 1200);
       window.parent.postMessage({ source: "hydra-ai", type: "HYDRA_AI_SPEAK", requestId, text }, location.origin);
     }
 
+    function interruptSpeech() {
+      if (interruptionPending) return interruptionPromise || Promise.resolve();
+      if (!voicePlaying) return Promise.resolve();
+      interruptionPending = true;
+      const requestId = activeSpeechId || crypto.randomUUID();
+      activeSpeechId = null;
+      voicePlaying = false;
+      localSpeechToken += 1;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      interruptionPromise = new Promise((resolve) => {
+        settleInterruption = () => {
+          if (!settleInterruption) return;
+          clearTimeout(interruptionTimer);
+          interruptionTimer = null;
+          settleInterruption = null;
+          interruptionId = null;
+          interruptionPending = false;
+          interruptionPromise = null;
+          resolve();
+        };
+        interruptionTimer = setTimeout(() => {
+          if (settleInterruption) settleInterruption();
+        }, 12000);
+      });
+      if (window.parent === window) {
+        interruptionId = "local-wait";
+        speakLocally("WAITTT!!!!!");
+        return interruptionPromise;
+      }
+      try {
+        if (window.parent.location.origin === location.origin) {
+          interruptionId = `${requestId}-wait`;
+          window.parent.postMessage({ source: "hydra-ai", type: "HYDRA_AI_INTERRUPT", requestId }, location.origin);
+          return interruptionPromise;
+        }
+      } catch {
+        // Use browser speech when the parent page is not accessible.
+      }
+      interruptionId = "local-wait";
+      speakLocally("WAITTT!!!!!");
+      return interruptionPromise;
+    }
+
     elements.newConversation.addEventListener("click", () => {
       if (busy) return;
+      interruptSpeech();
       conversation.length = 0;
       elements.prompt.value = "";
       showError("");
       render();
     });
-    elements.prompt.addEventListener("input", render);
+    elements.prompt.addEventListener("input", () => {
+      if (elements.prompt.value.trim()) interruptSpeech();
+      render();
+    });
     elements.prompt.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();

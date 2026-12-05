@@ -1,6 +1,6 @@
 # HYDRA Browser Helper
 
-This Chrome/Edge extension lets HYDRA prepare a ChatGPT draft after two explicit confirmations. It only supports ChatGPT, fills an empty composer, never replaces an existing draft, and never presses Send.
+This Chrome/Edge extension lets HYDRA prepare text in a website tab you choose. It lists already-open HTTP/HTTPS tabs, requests permission only for the selected site's origin, then lets you choose a visible text field. It fills an empty field only, never replaces existing text, and never submits a form. Tab titles and URLs remain in the extension and are not sent to a server.
 
 ## Install in Chrome or Edge
 
@@ -12,6 +12,6 @@ This Chrome/Edge extension lets HYDRA prepare a ChatGPT draft after two explicit
 
 ## Use
 
-Ask HYDRA in the form `say ChatGPT to shut up`. HYDRA shows the exact draft and a **Review & Prepare Draft** button. After you click it, the extension opens a separate review tab. Only after you confirm there will it focus an existing ChatGPT tab (or open ChatGPT), and fill the text into an empty message box. Review and send it yourself in ChatGPT if you want to.
+Ask HYDRA in the form `say ChatGPT to shut up` or `type hello into the open tab`. HYDRA shows the exact draft and a review button. The extension opens a separate page where you choose an already-open website, approve that site's permission, and select a text field. Only then will it fill the empty field. Review and submit it yourself on that website if you choose.
 
-If the ChatGPT composer already contains text, the extension leaves it untouched and reports that it did not change the tab.
+If the selected field already contains text, the extension leaves it untouched. Tab titles and URLs are used only to populate the local chooser and are not sent to HYDRA or a server.
