@@ -95,6 +95,19 @@
     }
     .field input { height: 34px; padding: 0 10px; font-size: 10px; }
     .field input:focus, .composer textarea:focus { border-color: var(--violet); box-shadow: 0 0 0 2px rgba(192, 132, 252, .1); }
+    .provider-help {
+      grid-column: 1 / -1;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(4, 2, 10, .55);
+      color: #aa96c3;
+      font-size: 9px;
+      line-height: 1.65;
+    }
+    .provider-help summary { color: var(--bright); cursor: pointer; letter-spacing: .06em; }
+    .provider-help p { margin: 8px 0 0; }
+    .provider-help code { display: block; margin-top: 6px; padding: 7px 9px; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 4px; background: #07030f; color: var(--mint); font-size: 9px; }
     input::placeholder, textarea::placeholder { color: #705c8c; }
     .conversation {
       display: flex;
@@ -178,6 +191,13 @@
     <label class="field"><span>GROQ API KEY</span><input id="groqKey" type="password" autocomplete="off" placeholder="Session only — never saved" /></label>
     <label class="field"><span>ELEVENLABS API KEY · OPTIONAL</span><input id="elevenLabsKey" type="password" autocomplete="off" placeholder="For voice output" /></label>
     <label class="field"><span>ELEVENLABS VOICE ID · OPTIONAL</span><input id="voiceId" autocomplete="off" placeholder="Your selected voice ID" /></label>
+    <details class="provider-help">
+      <summary>NO AI RESPONSE? CONNECT A PROVIDER</summary>
+      <p><strong>Cloud:</strong> enter a Gemini or Groq API key above. The key stays in this page's memory and is cleared when you close it.</p>
+      <p><strong>Local Ollama on Windows:</strong> Ollama must be running with a chat model installed. In PowerShell, allow this HYDRA site and then fully quit and reopen Ollama:</p>
+      <code>setx OLLAMA_ORIGINS "https://tejas67-hydra.github.io"</code>
+      <p>If you already set <code>OLLAMA_ORIGINS</code>, add this site to the existing list instead of replacing it. Allow local-network access if your browser asks. This gives pages on this site access to your local Ollama service; only enable it if you trust the site.</p>
+    </details>
   </section>
 
   <main class="conversation" id="conversation" aria-live="polite">
@@ -388,7 +408,11 @@
       }
 
       const replies = await Promise.all(jobs);
-      if (ollama.error) replies.push({ provider: "Ollama", model: "Local models", answer: null, error: ollama.error });
+      if (ollama.error) {
+        replies.push(jobs.length === 0
+          ? { provider: "HYDRA", model: "Connect an AI provider", answer: null, error: "No provider responded. Enter a Gemini or Groq API key above, or configure local Ollama using the setup instructions." }
+          : { provider: "Ollama", model: "Local models", answer: null, error: ollama.error });
+      }
       const successful = replies.filter((reply) => reply.answer);
       let synthesis = null;
       let synthesisModel = null;
