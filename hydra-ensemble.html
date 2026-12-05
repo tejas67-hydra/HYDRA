@@ -122,6 +122,10 @@
     .image-note { display: block; margin-top: 7px; color: var(--mint); font-size: 8px; }
     .synthesis { margin-top: 9px; padding: 11px; border: 1px solid rgba(124, 247, 200, .3); border-radius: 6px; background: rgba(9, 28, 25, .45); }
     .synthesis > span { color: var(--mint); font-size: 8px; letter-spacing: .1em; }
+    .browser-action { margin-top: 10px; padding: 10px; border: 1px solid rgba(192, 132, 252, .35); border-radius: 6px; background: rgba(30, 17, 47, .55); }
+    .browser-action .action-note, .browser-action .action-status { color: var(--muted); font-size: 9px; line-height: 1.5; }
+    .browser-action .action-status { display: block; margin-top: 7px; }
+    .browser-action a { color: var(--bright); }
     .reply-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 8px; margin-top: 9px; }
     .reply-card { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: rgba(7, 3, 15, .78); }
     .reply-card p { color: #ded1ee; }
@@ -168,14 +172,14 @@
     </div>
     <div class="topbar-actions">
       <button class="new-conversation" id="newConversation" type="button">＋ NEW CONVERSATION</button>
-      <span class="status">PRIVATE · RUNS ON THIS DEVICE</span>
+      <span class="status">LOCAL AI · AUTO VOICE</span>
     </div>
   </header>
 
-  <section class="settings" aria-label="Provider credentials">
+  <section class="settings" aria-label="Local model status">
     <div class="settings-intro">
       <strong>HYDRA LOCAL AI</strong>
-      <span>No API key · no Ollama · chat stays on this device</span>
+      <span>AI needs no key · chat is local · optional ElevenLabs voice</span>
     </div>
     <div class="model-status" role="status" aria-live="polite">
       <span id="modelStatusText">LOCAL MODEL · DOWNLOADS ON FIRST USE (~260 MB ON GPU; ~370 MB ON CPU)</span>
@@ -188,7 +192,7 @@
       <div class="sigil" aria-hidden="true">✳</div>
       <h1>ONE PROMPT.<br /><em>HYDRA ANSWERS.</em></h1>
       <p>HYDRA runs a small language model in your browser. It downloads once from Hugging Face (about 260 MB with WebGPU or 370 MB with CPU); after that, chats run locally and your messages are not sent to an AI service.</p>
-      <div class="badges"><span>NO API KEY</span><span>ON-DEVICE CHAT</span><span>BROWSER VOICE</span></div>
+      <div class="badges"><span>NO API KEY</span><span>ON-DEVICE CHAT</span><span>AUTO VOICE</span></div>
     </section>
     <div class="message-list" id="messageList" hidden></div>
   </main>
@@ -204,7 +208,7 @@
         </div>
       </div>
     </form>
-    <p class="disclaimer">The model is downloaded from Hugging Face on first use. Prompts and replies are processed in this browser and are not uploaded to an AI provider. Voice playback uses your browser.</p>
+    <p class="disclaimer">Chat prompts run locally. If ElevenLabs voice is configured, reply text is sent to ElevenLabs for speech; otherwise browser speech is used. Browser actions only prepare a draft after your approval and never send it.</p>
   </footer>
 
   <script type="module">
@@ -263,7 +267,26 @@
           synthesis.append(speakButton);
           article.append(synthesis);
         } else {
-          article.append(makeElement("p", "no-synthesis", "HYDRA could not reach its free AI service. Check your connection and try again."));
+          article.append(makeElement("p", "no-synthesis", "HYDRA could not prepare a reply. Check the local model status and try again."));
+        }
+
+        if (message.result.chatGPTDraft) {
+          const action = makeElement("section", "browser-action");
+          action.append(makeElement("span", "role", "CHATGPT DRAFT · REVIEW REQUIRED"));
+          action.append(makeElement("p", "", `Prepare this message in ChatGPT: “${message.result.chatGPTDraft}”`));
+          action.append(makeElement("p", "action-note", "HYDRA will open ChatGPT and fill an empty composer only. It will not press Send."));
+          const instructions = makeElement("a", "", "Chrome/Edge helper setup");
+          instructions.href = "https://github.com/tejas67-hydra/HYDRA/tree/master/browser-extension";
+          instructions.target = "_blank";
+          instructions.rel = "noopener noreferrer";
+          action.append(instructions);
+          const prepareButton = makeElement("button", "action-button", "REVIEW & PREPARE DRAFT");
+          prepareButton.type = "button";
+          prepareButton.disabled = Boolean(message.result.chatGPTRequestPending);
+          const actionStatus = makeElement("span", "action-status", message.result.chatGPTStatus || "You can cancel before anything is typed.");
+          prepareButton.addEventListener("click", () => requestChatGPTDraft(message.result));
+          action.append(prepareButton, actionStatus);
+          article.append(action);
         }
 
         const replyGrid = makeElement("div", "reply-grid");
@@ -358,6 +381,48 @@
       return { replies: [], synthesis: answer.trim(), synthesisModel: "HYDRA LOCAL AI · NO KEY", synthesisError: null };
     }
 
+    function getChatGPTDraft(text) {
+      const match = /^\s*(?:say|tell|message|ask)\s+(?:chatgpt|chat\s*gpt)\s+(?:to\s+)?([\s\S]{1,1000})\s*$/i.exec(text);
+      if (!match) return null;
+      const draft = match[1].trim().replace(/^[“"]|[”"]$/g, "");
+      if (!draft) return null;
+      return /\(said by hydra\)\s*$/i.test(draft) ? draft : `${draft} (said by HYDRA)`;
+    }
+
+    function requestChatGPTDraft(result) {
+      if (result.chatGPTRequestPending) return;
+      const requestId = crypto.randomUUID();
+      let completed = false;
+      const finish = (ok, message) => {
+        if (completed) return;
+        completed = true;
+        clearTimeout(timeout);
+        window.removeEventListener("message", onReply);
+        result.chatGPTRequestPending = false;
+        result.chatGPTStatus = message;
+        render();
+      };
+      const onReply = (event) => {
+        if (event.source !== window || event.origin !== location.origin) return;
+        const data = event.data;
+        if (!data || data.source !== "hydra-browser-helper" || data.requestId !== requestId) return;
+        finish(Boolean(data.ok), data.ok
+          ? "Review the confirmation tab. ChatGPT will not submit this message."
+          : (data.error || "The browser helper could not prepare the draft."));
+      };
+      result.chatGPTRequestPending = true;
+      result.chatGPTStatus = "Waiting for the HYDRA Chrome/Edge helper…";
+      render();
+      window.addEventListener("message", onReply);
+      const timeout = setTimeout(() => finish(false, "The browser helper is not installed or enabled."), 2500);
+      window.postMessage({
+        source: "hydra-ai",
+        type: "HYDRA_CHATGPT_DRAFT_REQUEST",
+        requestId,
+        text
+      }, location.origin);
+    }
+
     async function sendMessage(event) {
       event.preventDefault();
       const text = elements.prompt.value.trim();
@@ -385,8 +450,10 @@
 
       try {
         const result = await createLocalReply(requestMessages);
+        result.chatGPTDraft = getChatGPTDraft(text);
         conversation.push({ role: "assistant", result });
         render();
+        speak(result.synthesis);
       } catch (error) {
         showError(String(error));
         conversation.pop();
@@ -398,7 +465,7 @@
       }
     }
 
-    function speak(text) {
+    function speakLocally(text) {
       if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
         showError("Voice playback is not supported by this browser.");
         return;
@@ -412,6 +479,44 @@
       utterance.onerror = (event) => showError(`Voice playback failed: ${event.error}.`);
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(utterance);
+    }
+
+    function speak(text) {
+      if (text.length > 12000) {
+        showError("Speech text must stay under 12,000 characters.");
+        return;
+      }
+      if (window.parent === window) {
+        speakLocally(text);
+        return;
+      }
+      try {
+        if (window.parent.location.origin !== location.origin) {
+          speakLocally(text);
+          return;
+        }
+      } catch {
+        speakLocally(text);
+        return;
+      }
+
+      const requestId = crypto.randomUUID();
+      let started = false;
+      const onStarted = (event) => {
+        const data = event.data;
+        if (event.source !== window.parent || event.origin !== location.origin ||
+            !data || data.source !== "hydra-parent" || data.type !== "HYDRA_AI_SPEECH_STARTED" ||
+            data.requestId !== requestId) return;
+        started = true;
+        clearTimeout(timeout);
+        window.removeEventListener("message", onStarted);
+      };
+      window.addEventListener("message", onStarted);
+      const timeout = setTimeout(() => {
+        window.removeEventListener("message", onStarted);
+        if (!started) speakLocally(text);
+      }, 1200);
+      window.parent.postMessage({ source: "hydra-ai", type: "HYDRA_AI_SPEAK", requestId, text }, location.origin);
     }
 
     elements.newConversation.addEventListener("click", () => {

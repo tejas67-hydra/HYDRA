@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review HYDRA browser action</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #10091b; color: #f1e5ff; }
+    body { max-width: 620px; margin: 0 auto; padding: 28px 18px; }
+    main { padding: 22px; border: 1px solid #684494; border-radius: 12px; background: #1b1028; }
+    h1 { margin-top: 0; font-size: 21px; }
+    #draft { padding: 14px; border: 1px solid #59416f; border-radius: 8px; background: #10091b; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .note, #status { color: #c3b3dc; font-size: 13px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    button { padding: 10px 14px; border: 1px solid #9c68cc; border-radius: 7px; color: white; background: #39214d; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Review HYDRA’s ChatGPT draft</h1>
+    <p>HYDRA is asking to put this text into an empty ChatGPT composer:</p>
+    <p id="draft">Loading draft…</p>
+    <p class="note">Nothing will be submitted. HYDRA will not press Send. You can review or edit the draft in ChatGPT yourself.</p>
+    <div class="actions">
+      <button id="confirm" type="button" disabled>Open ChatGPT and prepare draft</button>
+      <button id="cancel" type="button">Cancel</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script src="review.js"></script>
+</body>
+</html>
