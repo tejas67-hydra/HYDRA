@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#07030f" />
-  <title>HYDRA // FREE AI CHAT</title>
+  <title>HYDRA // LOCAL AI CHAT</title>
   <style>
     :root {
       color-scheme: dark;
@@ -82,6 +82,9 @@
     .settings-intro { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
     .settings-intro strong { color: var(--text); font-size: 11px; }
     .settings-intro span, .field span { color: var(--muted); font-size: 9px; line-height: 1.5; }
+    .model-status { grid-column: 1 / -1; color: var(--mint); font-size: 9px; line-height: 1.6; overflow-wrap: anywhere; }
+    .model-progress { width: 100%; height: 3px; margin-top: 5px; overflow: hidden; border-radius: 2px; background: rgba(192, 132, 252, .12); }
+    .model-progress span { display: block; width: 0; height: 100%; background: var(--violet); transition: width .2s ease; }
     .field { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
     .field span { letter-spacing: .1em; }
     .field input, .composer textarea {
@@ -161,18 +164,22 @@
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">H</div>
-      <div><strong>HYDRA AI</strong><span>FREE CHAT CORE // NO KEY REQUIRED</span></div>
+      <div><strong>HYDRA AI</strong><span>LOCAL THINKING CORE // NO KEY REQUIRED</span></div>
     </div>
     <div class="topbar-actions">
       <button class="new-conversation" id="newConversation" type="button">＋ NEW CONVERSATION</button>
-      <span class="status">FREE AI · NO API KEY</span>
+      <span class="status">PRIVATE · RUNS ON THIS DEVICE</span>
     </div>
   </header>
 
   <section class="settings" aria-label="Provider credentials">
     <div class="settings-intro">
-      <strong>HYDRA FREE CHAT</strong>
-      <span>Ready to use · no API key or Ollama setup</span>
+      <strong>HYDRA LOCAL AI</strong>
+      <span>No API key · no Ollama · chat stays on this device</span>
+    </div>
+    <div class="model-status" role="status" aria-live="polite">
+      <span id="modelStatusText">LOCAL MODEL · DOWNLOADS ON FIRST USE (~260 MB ON GPU; ~370 MB ON CPU)</span>
+      <div class="model-progress" aria-hidden="true"><span id="modelProgress"></span></div>
     </div>
   </section>
 
@@ -180,8 +187,8 @@
     <section class="welcome" id="welcome">
       <div class="sigil" aria-hidden="true">✳</div>
       <h1>ONE PROMPT.<br /><em>HYDRA ANSWERS.</em></h1>
-      <p>Chat with HYDRA instantly. No API key, account, or local AI installation is needed. The free AI service may occasionally be busy or rate-limited.</p>
-      <div class="badges"><span>NO API KEY</span><span>NO SETUP</span><span>VOICE INCLUDED</span></div>
+      <p>HYDRA runs a small language model in your browser. It downloads once from Hugging Face (about 260 MB with WebGPU or 370 MB with CPU); after that, chats run locally and your messages are not sent to an AI service.</p>
+      <div class="badges"><span>NO API KEY</span><span>ON-DEVICE CHAT</span><span>BROWSER VOICE</span></div>
     </section>
     <div class="message-list" id="messageList" hidden></div>
   </main>
@@ -197,18 +204,22 @@
         </div>
       </div>
     </form>
-    <p class="disclaimer">Messages are sent to Pollinations’ free AI service to generate replies. Don’t include passwords or sensitive personal information. Voice playback uses your browser.</p>
+    <p class="disclaimer">The model is downloaded from Hugging Face on first use. Prompts and replies are processed in this browser and are not uploaded to an AI provider. Voice playback uses your browser.</p>
   </footer>
 
-  <script>
+  <script type="module">
     const conversation = [];
     let busy = false;
+    let textGenerator = null;
+    let modelLoadPromise = null;
     const elements = {
       conversation: document.getElementById("conversation"),
       welcome: document.getElementById("welcome"),
       messageList: document.getElementById("messageList"),
       error: document.getElementById("errorBanner"),
       prompt: document.getElementById("prompt"),
+      modelStatusText: document.getElementById("modelStatusText"),
+      modelProgress: document.getElementById("modelProgress"),
       sendButton: document.getElementById("sendButton"),
       newConversation: document.getElementById("newConversation"),
       composer: document.getElementById("composer")
@@ -273,51 +284,77 @@
       elements.newConversation.disabled = busy;
     }
 
-    async function askFreeChat(messages) {
-      const requestMessages = [
-        { role: "system", content: "You are HYDRA, a helpful and direct AI assistant. Answer clearly and honestly. Never claim to have performed actions you cannot perform." },
+    async function loadLocalModel() {
+      if (textGenerator) return textGenerator;
+      if (modelLoadPromise) return modelLoadPromise;
+
+      modelLoadPromise = (async () => {
+        elements.modelStatusText.textContent = "LOADING LOCAL AI LIBRARY…";
+        const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");
+        env.allowLocalModels = false;
+        env.useBrowserCache = true;
+        const useWebGpu = Boolean(navigator.gpu);
+        const progressCallback = (progress) => {
+          if (progress.status === "progress" && Number.isFinite(progress.progress)) {
+            const percent = Math.max(0, Math.min(100, Math.round(progress.progress)));
+            elements.modelStatusText.textContent = `DOWNLOADING LOCAL MODEL · ${percent}%`;
+            elements.modelProgress.style.width = `${percent}%`;
+          } else if (progress.status === "initiate" && progress.file) {
+            elements.modelStatusText.textContent = `PREPARING ${progress.file}`;
+          } else if (progress.status === "done" && progress.file) {
+            elements.modelStatusText.textContent = `LOADED ${progress.file}`;
+          }
+        };
+        const modelId = "HuggingFaceTB/SmolLM2-360M-Instruct";
+        try {
+          textGenerator = await pipeline("text-generation", modelId, {
+            device: useWebGpu ? "webgpu" : "wasm",
+            dtype: useWebGpu ? "q4f16" : "q4",
+            progress_callback: progressCallback
+          });
+        } catch (gpuError) {
+          if (!useWebGpu) throw gpuError;
+          elements.modelStatusText.textContent = "GPU MODEL UNAVAILABLE · TRYING CPU INSTEAD";
+          textGenerator = await pipeline("text-generation", modelId, {
+            device: "wasm",
+            dtype: "q4",
+            progress_callback: progressCallback
+          });
+        }
+        elements.modelStatusText.textContent = `LOCAL AI READY · ${textGenerator.config?.device || (useWebGpu ? "WEBGPU" : "CPU")} · YOUR CHATS STAY ON THIS DEVICE`;
+        elements.modelProgress.style.width = "100%";
+        return textGenerator;
+      })().catch((error) => {
+        modelLoadPromise = null;
+        textGenerator = null;
+        elements.modelStatusText.textContent = "LOCAL MODEL FAILED TO LOAD · CHECK YOUR CONNECTION AND TRY AGAIN";
+        elements.modelProgress.style.width = "0";
+        throw new Error(`Could not load the local AI model. ${String(error)}`);
+      });
+      return modelLoadPromise;
+    }
+
+    async function createLocalReply(messages) {
+      const generator = await loadLocalModel();
+      const chatMessages = [
+        { role: "system", content: "You are HYDRA, a helpful, clear, and friendly AI assistant. Answer accurately, explain uncertainty, and never claim to have done things you cannot do." },
         ...messages
       ];
-      const response = await fetch("https://text.pollinations.ai/openai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai", messages: requestMessages, stream: false, private: true })
+      const result = await generator(chatMessages, {
+        max_new_tokens: 192,
+        do_sample: true,
+        temperature: 0.7,
+        top_p: 0.9,
+        repetition_penalty: 1.08
       });
-      if (!response.ok) throw new Error(`Free AI returned HTTP ${response.status}.`);
-      const data = await response.json();
-      const answer = data.choices && data.choices[0] && data.choices[0].message
-        ? data.choices[0].message.content
-        : data.content;
-      if (typeof answer !== "string" || !answer.trim()) throw new Error("Free AI returned an empty answer.");
-      return answer;
-    }
-
-    async function askFreeChatBackup(prompt) {
-      const response = await fetch("https://text.pollinations.ai/" + encodeURIComponent(prompt));
-      if (!response.ok) throw new Error(`Free AI backup returned HTTP ${response.status}.`);
-      const answer = (await response.text()).trim();
-      if (!answer) throw new Error("Free AI backup returned an empty answer.");
-      return answer;
-    }
-
-    async function createEnsembleReply(messages) {
-      try {
-        const answer = await askFreeChat(messages);
-        return { replies: [], synthesis: answer, synthesisModel: "HYDRA FREE CHAT · NO KEY", synthesisError: null };
-      } catch (primaryError) {
-        const prompt = [...messages].reverse().find((message) => message.role === "user")?.content || "";
-        try {
-          const answer = await askFreeChatBackup(prompt);
-          return { replies: [], synthesis: answer, synthesisModel: "HYDRA FREE CHAT · BACKUP", synthesisError: null };
-        } catch (backupError) {
-          return {
-            replies: [{ provider: "HYDRA AI", model: "Free chat unavailable", answer: null, error: `The free AI service is unavailable (${String(primaryError)}); its backup also failed (${String(backupError)}). Please try again later.` }],
-            synthesis: null,
-            synthesisModel: null,
-            synthesisError: null
-          };
-        }
-      }
+      const generated = Array.isArray(result) && result[0] ? result[0].generated_text : null;
+      const answer = typeof generated === "string"
+        ? generated
+        : Array.isArray(generated)
+          ? generated.filter((message) => message.role === "assistant").map((message) => message.content).join("\n")
+          : "";
+      if (!answer.trim()) throw new Error("The local AI model returned an empty answer. Please try again.");
+      return { replies: [], synthesis: answer.trim(), synthesisModel: "HYDRA LOCAL AI · NO KEY", synthesisError: null };
     }
 
     async function sendMessage(event) {
@@ -346,7 +383,7 @@
       render();
 
       try {
-        const result = await createEnsembleReply(requestMessages);
+        const result = await createLocalReply(requestMessages);
         conversation.push({ role: "assistant", result });
         render();
       } catch (error) {
