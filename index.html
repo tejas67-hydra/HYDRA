@@ -116,7 +116,7 @@
 </svg>
 
 <!-- ============================ BOOT SEQUENCE ============================ -->
-<div id="boot" class="boot" role="status" aria-live="polite">
+<div id="boot" class="boot" role="dialog" aria-modal="true" aria-labelledby="boot-title">
   <div class="boot__noise"></div>
   <div class="boot__core">
     <svg class="boot__mark" viewBox="0 0 120 120" aria-hidden="true">
@@ -133,14 +133,35 @@
       <path class="boot__glyph" d="M60 30l22 15v30L60 90 38 75V45z" fill="none" stroke="url(#bootGrad)" stroke-width="2"/>
       <circle class="boot__pulse" cx="60" cy="60" r="5" fill="#c084fc"/>
     </svg>
-    <h1 class="boot__title" data-text="HYDRA">HYDRA</h1>
+    <h1 class="boot__title" id="boot-title" data-text="HYDRA">HYDRA</h1>
     <p class="boot__tagline">Your AI companion</p>
     <div class="boot__progress"><span class="boot__bar"></span></div>
     <p class="boot__stage">initialising core</p>
     <ul class="boot__log" id="boot-log"></ul>
+    <section class="boot__voice" aria-labelledby="boot-voice-title">
+      <h2 class="boot__voice-title" id="boot-voice-title">Enable voice recognition?</h2>
+      <p class="boot__voice-copy" id="boot-voice-description">Allow microphone access to let HYDRA listen for “Hydra assemble” and play its animation. Your browser will ask for permission.</p>
+      <div class="boot__voice-actions">
+        <button class="boot__voice-enable" id="boot-voice-enable" type="button">Enable voice</button>
+        <button class="boot__voice-later" id="boot-voice-later" type="button">Continue without voice</button>
+      </div>
+      <p class="boot__voice-status" id="boot-voice-status" role="status" aria-live="polite"></p>
+    </section>
   </div>
   <button class="boot__skip" id="boot-skip" type="button">Skip intro</button>
 </div>
+
+<dialog class="assembly-video" id="assembly-video" aria-labelledby="assembly-video-title">
+  <header class="assembly-video__header">
+    <h2 id="assembly-video-title">HYDRA ASSEMBLE</h2>
+    <button class="assembly-video__close" id="assembly-video-close" type="button" aria-label="Close animation">Close</button>
+  </header>
+  <video id="assembly-animation" controls playsinline preload="none" src="./hydra-animation.mp4">
+    Your browser does not support HTML video.
+  </video>
+  <button class="assembly-video__play" id="assembly-video-play" type="button" hidden>Play animation</button>
+  <p class="assembly-video__status" id="assembly-video-status" role="status" aria-live="polite"></p>
+</dialog>
 
 <!-- ============================ APPLICATION ============================ -->
 <div id="app" class="app" hidden>

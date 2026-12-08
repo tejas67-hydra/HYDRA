@@ -16,6 +16,8 @@ class VoiceEngine {
     this.listening = false;
     this.continuous = false;
     this.wakeMode = false;
+    this.wakeWordOverride = '';
+    this.pendingWakeUntil = 0;
     this.wantsListening = false;
     this.voices = [];
     this.speaking = false;
@@ -71,7 +73,11 @@ class VoiceEngine {
           clearTimeout(this.restartTimer);
           this.restartTimer = setTimeout(() => {
             if (this.wantsListening) {
-              try { recognition.start(); } catch { /* already starting */ }
+              try {
+                recognition.start();
+              } catch (error) {
+                if (error?.name !== 'InvalidStateError') this.reportStartError(error);
+              }
             }
           }, 320);
         }
@@ -110,13 +116,22 @@ class VoiceEngine {
         const text = finalText.trim();
         if (!text) return;
         if (this.wakeMode) {
-          const wake = (settings.get('wakeWord') || 'hydra').toLowerCase();
+          const wake = (this.wakeWordOverride || settings.get('wakeWord') || 'hydra').toLowerCase();
           const lower = text.toLowerCase();
           const at = lower.indexOf(wake);
           if (at >= 0) {
             const command = text.slice(at + wake.length).replace(/^[,.\s]+/, '').trim();
-            bus.emit('voice:wake', command);
-            if (command) bus.emit('voice:transcript', { text: command, wake: true });
+            if (command) {
+              this.pendingWakeUntil = 0;
+              bus.emit('voice:wake', command);
+              bus.emit('voice:transcript', { text: command, wake: true });
+            } else {
+              this.pendingWakeUntil = Date.now() + 4000;
+            }
+          } else if (Date.now() <= this.pendingWakeUntil) {
+            this.pendingWakeUntil = 0;
+            bus.emit('voice:wake', text);
+            bus.emit('voice:transcript', { text, wake: true });
           }
         } else {
           bus.emit('voice:transcript', { text, wake: false });
@@ -127,7 +142,7 @@ class VoiceEngine {
     return recognition;
   }
 
-  start({ continuous = false, wake = false } = {}) {
+  start({ continuous = false, wake = false, wakeWord = '' } = {}) {
     if (!this.recognitionSupported) {
       bus.emit('notify', {
         title: 'Voice input unavailable',
@@ -139,19 +154,36 @@ class VoiceEngine {
     if (!this.recognition) this.recognition = this.buildRecognition();
     this.continuous = continuous;
     this.wakeMode = wake;
+    this.wakeWordOverride = wakeWord;
+    this.pendingWakeUntil = 0;
     this.wantsListening = true;
     this.recognition.continuous = true;
     try {
       this.recognition.start();
       return true;
-    } catch {
-      // Already started — treat as success.
-      return true;
+    } catch (error) {
+      if (error?.name === 'InvalidStateError') return true;
+      this.reportStartError(error);
+      return false;
     }
+  }
+
+  reportStartError(error) {
+    this.wantsListening = false;
+    this.listening = false;
+    bus.emit('voice:listening', false);
+    const reason = error?.name || 'start-failed';
+    bus.emit('voice:error', reason);
+    bus.emit('notify', {
+      title: 'Voice input could not start',
+      body: `Check microphone access and retry. (${reason})`,
+      tone: 'warn',
+    });
   }
 
   stop() {
     this.wantsListening = false;
+    this.pendingWakeUntil = 0;
     clearTimeout(this.restartTimer);
     try { this.recognition?.stop(); } catch { /* ignore */ }
     this.listening = false;
