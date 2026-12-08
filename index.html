@@ -138,15 +138,17 @@
     <div class="boot__progress"><span class="boot__bar"></span></div>
     <p class="boot__stage">initialising core</p>
     <ul class="boot__log" id="boot-log"></ul>
-    <section class="boot__voice" aria-labelledby="boot-voice-title">
-      <h2 class="boot__voice-title" id="boot-voice-title">Enable voice recognition?</h2>
-      <p class="boot__voice-copy" id="boot-voice-description">Allow microphone access to let HYDRA listen for “Hydra assemble” and play its animation. Your browser will ask for permission.</p>
-      <div class="boot__voice-actions">
-        <button class="boot__voice-enable" id="boot-voice-enable" type="button">Enable voice</button>
-        <button class="boot__voice-later" id="boot-voice-later" type="button">Continue without voice</button>
+    <form class="boot__promo" id="boot-promo-form" aria-labelledby="boot-promo-title">
+      <h2 class="boot__promo-title" id="boot-promo-title">Have a promo code?</h2>
+      <p class="boot__promo-copy">Enter “hydra assemble” to play the HYDRA animation.</p>
+      <label class="boot__promo-label" for="boot-promo-code">Promo code</label>
+      <div class="boot__promo-entry">
+        <input class="boot__promo-input" id="boot-promo-code" type="text" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Enter promo code" aria-describedby="boot-promo-status" />
+        <button class="boot__promo-submit" type="submit">Apply code</button>
       </div>
-      <p class="boot__voice-status" id="boot-voice-status" role="status" aria-live="polite"></p>
-    </section>
+      <button class="boot__promo-continue" id="boot-promo-continue" type="button">Continue to HYDRA</button>
+      <p class="boot__promo-status" id="boot-promo-status" role="status" aria-live="polite"></p>
+    </form>
   </div>
   <button class="boot__skip" id="boot-skip" type="button">Skip intro</button>
 </div>

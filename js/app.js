@@ -336,12 +336,8 @@ function initChat() {
     $('.pulse-dot', $('.assistant__state') || document)?.setAttribute('data-tone', state === 'thinking' ? 'busy' : '');
   });
 
-  bus.on('voice:transcript', ({ text, wake }) => {
+  bus.on('voice:transcript', ({ text }) => {
     if (!text) return;
-    if (wake && /(^|[^a-z])assemble([^a-z]|$)/i.test(text)) {
-      playAssemblyAnimation();
-      return;
-    }
     if (app.currentView !== 'assistant') setView('assistant');
     const field = $('#chat-input');
     if (field) field.value = text;
@@ -364,37 +360,57 @@ function playAssemblyAnimation() {
   const playButton = $('#assembly-video-play');
   const status = $('#assembly-video-status');
   if (!dialog || !video || !playButton || !status) {
-    bus.emit('notify', { title: 'Animation unavailable', body: 'The HYDRA assemble video could not be found.', tone: 'warn' });
-    return;
+    return Promise.resolve(false);
   }
 
-  if (!dialog.open) {
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
-  }
-  video.pause();
-  video.currentTime = 0;
-  playButton.hidden = true;
-  status.textContent = '';
+  return new Promise((resolve) => {
+    const closeOnEnded = () => {
+      if (dialog.open) dialog.close();
+    };
+    const finish = () => {
+      video.removeEventListener('ended', closeOnEnded);
+      resolve(true);
+    };
+    dialog.addEventListener('close', finish, { once: true });
+    video.addEventListener('ended', closeOnEnded, { once: true });
 
-  const playbackBlocked = () => {
-    playButton.hidden = false;
-    status.textContent = 'Automatic playback was blocked. Press Play animation to continue.';
-  };
-  const startPlayback = () => {
-    let playback;
-    try {
-      playback = video.play();
-    } catch {
-      playbackBlocked();
-      return;
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
     }
-    Promise.resolve(playback)
-      .then(() => { playButton.hidden = true; })
-      .catch(playbackBlocked);
-  };
+    video.pause();
+    video.currentTime = 0;
+    video.muted = false;
+    playButton.hidden = true;
+    status.textContent = '';
 
-  startPlayback();
+    const showPlayFallback = () => {
+      playButton.hidden = false;
+      status.textContent = 'Automatic playback was blocked. Press Play animation to continue.';
+    };
+    const playbackBlocked = () => {
+      if (!video.muted) {
+        video.muted = true;
+        status.textContent = 'Playing without sound. Use the video controls to turn sound on.';
+        startPlayback();
+      } else {
+        showPlayFallback();
+      }
+    };
+    const startPlayback = () => {
+      let playback;
+      try {
+        playback = video.play();
+      } catch {
+        playbackBlocked();
+        return;
+      }
+      Promise.resolve(playback)
+        .then(() => { playButton.hidden = true; })
+        .catch(playbackBlocked);
+    };
+    startPlayback();
+  });
 }
 
 function initAssemblyVideo() {
@@ -411,6 +427,7 @@ function initAssemblyVideo() {
     video.currentTime = 0;
   });
   playButton.addEventListener('click', () => {
+    video.muted = false;
     let playback;
     try {
       playback = video.play();
@@ -424,70 +441,55 @@ function initAssemblyVideo() {
   });
 }
 
-function initBootVoicePrompt() {
-  const prompt = $('.boot__voice');
-  const enable = $('#boot-voice-enable');
-  const later = $('#boot-voice-later');
-  const status = $('#boot-voice-status');
-  if (!prompt || !enable || !later || !status) return Promise.resolve();
+function initBootPromoForm() {
+  const prompt = $('.boot__promo');
+  const form = $('#boot-promo-form');
+  const input = $('#boot-promo-code');
+  const submit = $('.boot__promo-submit');
+  const continueButton = $('#boot-promo-continue');
+  const status = $('#boot-promo-status');
+  if (!prompt || !form || !input || !submit || !continueButton || !status) return Promise.resolve();
 
   return new Promise((resolve) => {
     let resolved = false;
-    let retryTimer;
     const finish = () => {
       if (resolved) return;
       resolved = true;
-      clearTimeout(retryTimer);
-      stopListening();
-      stopErrors();
-      enable.removeEventListener('click', startVoice);
-      later.removeEventListener('click', continueWithoutVoice);
+      form.removeEventListener('submit', redeemCode);
+      continueButton.removeEventListener('click', continueToApp);
       prompt.hidden = true;
       resolve();
     };
-    const stopListening = bus.on('voice:listening', (listening) => {
-      if (!listening) return;
-      status.textContent = 'Listening for “Hydra assemble”.';
-      finish();
-    });
-    const stopErrors = bus.on('voice:error', (error) => {
-      enable.disabled = false;
-      const messages = {
-        'not-allowed': 'Microphone access was blocked. Allow it in your browser settings, then retry.',
-        'service-not-allowed': 'Speech recognition is blocked by the browser. Check site permissions, then retry.',
-        'audio-capture': 'No microphone was found. Connect a microphone, then retry.',
-        network: 'Speech recognition needs an internet connection in this browser.',
-        'start-failed': 'Voice recognition could not start. Check microphone access, then retry.',
-      };
-      status.textContent = messages[error] || `Voice recognition failed (${error}). Check microphone access, then retry.`;
-    });
-    const startVoice = () => {
-      if (!voice.supported) {
-        status.textContent = 'Speech recognition is not supported in this browser. Try Chrome or Edge.';
+    const redeemCode = async (event) => {
+      event.preventDefault();
+      const code = input.value.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (code !== 'hydra assemble') {
+        input.setAttribute('aria-invalid', 'true');
+        status.textContent = 'That promo code is not valid. Try again.';
+        input.focus();
         return;
       }
-      enable.disabled = true;
-      status.textContent = 'Requesting microphone access…';
-      if (!voice.start({ continuous: true, wake: true, wakeWord: 'hydra' })) {
-        enable.disabled = false;
-        status.textContent = 'Voice recognition could not start. Check microphone access, then retry.';
-        return;
+      input.removeAttribute('aria-invalid');
+      submit.disabled = true;
+      status.textContent = 'Promo code accepted. Playing the animation…';
+      const played = await playAssemblyAnimation();
+      if (played) finish();
+      else {
+        submit.disabled = false;
+        status.textContent = 'The animation is unavailable right now. You can try again or continue to HYDRA.';
       }
-      retryTimer = setTimeout(() => {
-        if (resolved || !enable.disabled) return;
-        enable.disabled = false;
-        status.textContent = 'Still waiting for microphone permission. Allow access in your browser, or continue without voice.';
-      }, 12000);
     };
-    const continueWithoutVoice = () => {
-      voice.stop();
-      status.textContent = 'Voice recognition is off.';
-      finish();
-    };
+    const continueToApp = () => finish();
 
-    enable.addEventListener('click', startVoice);
-    later.addEventListener('click', continueWithoutVoice);
-    enable.focus({ preventScroll: true });
+    form.addEventListener('submit', redeemCode);
+    continueButton.addEventListener('click', continueToApp);
+    input.focus({ preventScroll: true });
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (!prompt.hidden && (active === input || active === document.body || active === $('#auth-user'))) {
+        input.focus({ preventScroll: true });
+      }
+    }, 400);
   });
 }
 
@@ -1474,11 +1476,11 @@ export async function boot() {
 
   const startupIntro = settings.get('startupIntro');
   if (!startupIntro) $('#boot-skip')?.setAttribute('hidden', '');
-  const voiceSetup = initBootVoicePrompt();
+  const promoSetup = initBootPromoForm();
   if (startupIntro) {
-    await playBoot({ reduced: settings.get('reducedMotion'), waitFor: voiceSetup });
+    await playBoot({ reduced: settings.get('reducedMotion'), waitFor: promoSetup });
   } else if (bootEl) {
-    await voiceSetup;
+    await promoSetup;
     bootEl.hidden = true;
     bootEl.style.display = 'none';
   }
