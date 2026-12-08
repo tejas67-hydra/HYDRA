@@ -441,56 +441,61 @@ function initAssemblyVideo() {
   });
 }
 
-function initBootPromoForm() {
-  const prompt = $('.boot__promo');
+function initPromoCodeForm() {
+  const prompt = $('.promo-code');
   const form = $('#boot-promo-form');
   const input = $('#boot-promo-code');
-  const submit = $('.boot__promo-submit');
+  const submit = $('.promo-code__submit');
   const continueButton = $('#boot-promo-continue');
   const status = $('#boot-promo-status');
-  if (!prompt || !form || !input || !submit || !continueButton || !status) return Promise.resolve();
+  if (!prompt || !form || !input || !submit || !continueButton || !status) return () => {};
 
-  return new Promise((resolve) => {
-    let resolved = false;
-    const finish = () => {
-      if (resolved) return;
-      resolved = true;
-      form.removeEventListener('submit', redeemCode);
-      continueButton.removeEventListener('click', continueToApp);
-      prompt.hidden = true;
-      resolve();
-    };
-    const redeemCode = async (event) => {
-      event.preventDefault();
-      const code = input.value.trim().toLowerCase().replace(/\s+/g, ' ');
-      if (code !== 'hydra assemble') {
-        input.setAttribute('aria-invalid', 'true');
-        status.textContent = 'That promo code is not valid. Try again.';
-        input.focus();
-        return;
-      }
-      input.removeAttribute('aria-invalid');
-      submit.disabled = true;
-      status.textContent = 'Promo code accepted. Playing the animation…';
-      const played = await playAssemblyAnimation();
-      if (played) finish();
-      else {
-        submit.disabled = false;
-        status.textContent = 'The animation is unavailable right now. You can try again or continue to HYDRA.';
-      }
-    };
-    const continueToApp = () => finish();
-
-    form.addEventListener('submit', redeemCode);
-    continueButton.addEventListener('click', continueToApp);
+  let hideTimer;
+  const hide = () => {
+    clearTimeout(hideTimer);
+    prompt.hidden = true;
+  };
+  const show = () => {
+    clearTimeout(hideTimer);
+    prompt.hidden = false;
+    input.value = '';
+    input.removeAttribute('aria-invalid');
+    submit.disabled = false;
+    status.textContent = '';
     input.focus({ preventScroll: true });
-    setTimeout(() => {
-      const active = document.activeElement;
-      if (!prompt.hidden && (active === input || active === document.body || active === $('#auth-user'))) {
-        input.focus({ preventScroll: true });
-      }
-    }, 400);
-  });
+    hideTimer = setTimeout(hide, 50_000);
+  };
+  const redeemCode = async (event) => {
+    event.preventDefault();
+    const code = input.value.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (code !== 'hydra assemble') {
+      input.setAttribute('aria-invalid', 'true');
+      status.textContent = 'That promo code is not valid. Try again.';
+      input.focus();
+      return;
+    }
+
+    input.removeAttribute('aria-invalid');
+    status.textContent = 'Promo code accepted. Playing the animation…';
+    hide();
+    submit.disabled = true;
+    let played = false;
+    try {
+      played = await playAssemblyAnimation();
+    } catch (error) {
+      console.error('[promo code]', error);
+    }
+    if (!played) {
+      prompt.hidden = false;
+      submit.disabled = false;
+      status.textContent = 'The animation is unavailable right now. You can try again or dismiss this box.';
+      hideTimer = setTimeout(hide, 50_000);
+    }
+  };
+
+  form.addEventListener('submit', redeemCode);
+  continueButton.addEventListener('click', hide);
+  return show;
 }
 
 function sendMessage(text) {
@@ -1476,11 +1481,10 @@ export async function boot() {
 
   const startupIntro = settings.get('startupIntro');
   if (!startupIntro) $('#boot-skip')?.setAttribute('hidden', '');
-  const promoSetup = initBootPromoForm();
+  const showPromoCode = initPromoCodeForm();
   if (startupIntro) {
-    await playBoot({ reduced: settings.get('reducedMotion'), waitFor: promoSetup });
+    await playBoot({ reduced: settings.get('reducedMotion') });
   } else if (bootEl) {
-    await promoSetup;
     bootEl.hidden = true;
     bootEl.style.display = 'none';
   }
@@ -1503,6 +1507,7 @@ export async function boot() {
 
   updater.maybeCheck();
   bus.emit('app:ready');
+  showPromoCode();
 }
 
 

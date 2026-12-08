@@ -138,20 +138,21 @@
     <div class="boot__progress"><span class="boot__bar"></span></div>
     <p class="boot__stage">initialising core</p>
     <ul class="boot__log" id="boot-log"></ul>
-    <form class="boot__promo" id="boot-promo-form" aria-labelledby="boot-promo-title">
-      <h2 class="boot__promo-title" id="boot-promo-title">Have a promo code?</h2>
-      <p class="boot__promo-copy">Enter “hydra assemble” to play the HYDRA animation.</p>
-      <label class="boot__promo-label" for="boot-promo-code">Promo code</label>
-      <div class="boot__promo-entry">
-        <input class="boot__promo-input" id="boot-promo-code" type="text" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Enter promo code" aria-describedby="boot-promo-status" />
-        <button class="boot__promo-submit" type="submit">Apply code</button>
-      </div>
-      <button class="boot__promo-continue" id="boot-promo-continue" type="button">Continue to HYDRA</button>
-      <p class="boot__promo-status" id="boot-promo-status" role="status" aria-live="polite"></p>
-    </form>
   </div>
   <button class="boot__skip" id="boot-skip" type="button">Skip intro</button>
 </div>
+
+<form class="promo-code" id="boot-promo-form" role="dialog" aria-modal="false" aria-labelledby="boot-promo-title" hidden>
+  <h2 class="promo-code__title" id="boot-promo-title">Have a promo code?</h2>
+  <p class="promo-code__copy">Enter “hydra assemble” to play the HYDRA animation.</p>
+  <label class="promo-code__label" for="boot-promo-code">Promo code</label>
+  <div class="promo-code__entry">
+    <input class="promo-code__input" id="boot-promo-code" type="text" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Enter promo code" aria-describedby="boot-promo-status" />
+    <button class="promo-code__submit" type="submit">Apply code</button>
+  </div>
+  <button class="promo-code__dismiss" id="boot-promo-continue" type="button">Dismiss</button>
+  <p class="promo-code__status" id="boot-promo-status" role="status" aria-live="polite"></p>
+</form>
 
 <dialog class="assembly-video" id="assembly-video" aria-labelledby="assembly-video-title">
   <header class="assembly-video__header">

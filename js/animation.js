@@ -21,7 +21,7 @@ const sleepFrame = () => new Promise((resolve) => requestAnimationFrame(() => re
  * Play the startup sequence. Resolves once the overlay is fully dismissed.
  * @returns {Promise<void>}
  */
-export function playBoot({ reduced = false, onComplete, waitFor } = {}) {
+export function playBoot({ reduced = false, onComplete } = {}) {
   const boot = $('#boot');
   const bar = $('.boot__bar');
   const stageEl = $('.boot__stage');
@@ -38,10 +38,9 @@ export function playBoot({ reduced = false, onComplete, waitFor } = {}) {
     let skipped = false;
     let finished = false;
 
-    const finish = async () => {
+    const finish = () => {
       if (finished) return;
       finished = true;
-      await waitFor;
       if (bar) bar.style.width = '100%';
       boot.classList.add('is-done');
       setTimeout(() => {
