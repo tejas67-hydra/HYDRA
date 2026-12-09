@@ -1,0 +1,206 @@
+body.hydra-companion::before {
+  animation: companion-nebula-drift 42s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+body.hydra-companion::after {
+  animation: companion-grain-drift 90s linear infinite;
+}
+
+body.hydra-companion .aurora {
+  animation-duration: 38s;
+}
+
+@keyframes companion-nebula-drift {
+  from { transform: translate3d(-1.2%, -.7%, 0) scale(1); }
+  to { transform: translate3d(1.2%, .7%, 0) scale(1.035); }
+}
+
+@keyframes companion-grain-drift {
+  to { background-position: 140px 140px; }
+}
+
+body.hydra-workspace {
+  isolation: isolate;
+}
+
+body.hydra-workspace::before {
+  position: fixed;
+  inset: -18%;
+  z-index: -1;
+  background:
+    radial-gradient(48% 42% at 18% 24%, var(--accent, #a855f7) 0%, transparent 76%),
+    radial-gradient(42% 38% at 82% 18%, #38bdf8 0%, transparent 75%),
+    radial-gradient(52% 46% at 56% 94%, #ec4899 0%, transparent 78%);
+  opacity: .14;
+  filter: blur(44px);
+  animation: workspace-nebula-drift 34s ease-in-out infinite alternate;
+  content: "";
+  pointer-events: none;
+  will-change: transform;
+}
+
+body.hydra-workspace::after {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgba(216, 180, 254, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(216, 180, 254, .035) 1px, transparent 1px);
+  background-size: 72px 72px;
+  content: "";
+  mask-image: radial-gradient(ellipse at 50% 42%, #000 0%, transparent 78%);
+  opacity: .7;
+  pointer-events: none;
+  animation: workspace-grid-drift 70s linear infinite;
+}
+
+body.hydra-workspace .app {
+  position: relative;
+  z-index: 1;
+}
+
+body.hydra-workspace .card {
+  transition: transform .32s cubic-bezier(.22, 1, .36, 1), border-color .32s ease, box-shadow .32s ease;
+}
+
+body.hydra-workspace .card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(192, 132, 252, .48);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .4), 0 0 28px rgba(168, 85, 247, .12);
+}
+
+body.hydra-workspace #shell:not([hidden]) .card {
+  animation: workspace-card-arrive .58s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+body.hydra-workspace #shell:not([hidden]) .card:nth-child(2) { animation-delay: 70ms; }
+body.hydra-workspace #shell:not([hidden]) .card:nth-child(3) { animation-delay: 130ms; }
+body.hydra-workspace #shell:not([hidden]) .card:nth-child(4) { animation-delay: 190ms; }
+body.hydra-workspace #shell:not([hidden]) .card:nth-child(5) { animation-delay: 250ms; }
+
+body.hydra-workspace .brand img {
+  animation: workspace-brand-pulse 5s ease-in-out infinite;
+}
+
+body.hydra-workspace .switch,
+body.hydra-workspace button.primary {
+  transition: transform .2s ease, box-shadow .25s ease, filter .25s ease;
+}
+
+body.hydra-workspace .switch:hover,
+body.hydra-workspace button.primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 24px rgba(168, 85, 247, .26);
+}
+
+@keyframes workspace-nebula-drift {
+  from { transform: translate3d(-2%, 1%, 0) scale(1); }
+  to { transform: translate3d(2%, -1%, 0) scale(1.06); }
+}
+
+@keyframes workspace-grid-drift {
+  to { background-position: 72px 72px, -72px 72px; }
+}
+
+@keyframes workspace-card-arrive {
+  from { opacity: 0; filter: blur(4px); }
+  to { opacity: 1; filter: blur(0); }
+}
+
+@keyframes workspace-brand-pulse {
+  0%, 100% { filter: drop-shadow(0 0 10px rgba(168, 85, 247, .55)); }
+  50% { filter: drop-shadow(0 0 18px rgba(56, 189, 248, .7)); }
+}
+
+body.hydra-classic::before {
+  animation: classic-grid-drift 48s linear infinite;
+}
+
+body.hydra-classic::after {
+  position: fixed;
+  inset: -24%;
+  z-index: 0;
+  background:
+    radial-gradient(52% 40% at 18% 22%, rgba(139, 92, 246, .22), transparent 74%),
+    radial-gradient(42% 38% at 84% 70%, rgba(255, 61, 242, .13), transparent 76%),
+    radial-gradient(36% 34% at 70% 8%, rgba(56, 189, 248, .12), transparent 75%);
+  content: "";
+  filter: blur(36px);
+  opacity: .55;
+  pointer-events: none;
+  animation: classic-nebula-drift 36s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+body.hydra-classic .ambient-field {
+  opacity: .34;
+  animation-duration: 26s;
+}
+
+body.hydra-classic .ambient-field::after {
+  animation-duration: 22s;
+}
+
+body.hydra-classic .console {
+  animation: classic-console-pulse 8s ease-in-out infinite;
+}
+
+body.hydra-classic .tab-btn {
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease, color .22s ease;
+}
+
+body.hydra-classic .tab-btn:hover {
+  transform: translateY(-2px);
+}
+
+body.hydra-classic .tab-btn.is-active {
+  box-shadow: 0 0 24px rgba(168, 85, 247, .16), inset 0 0 18px rgba(168, 85, 247, .08);
+}
+
+@keyframes classic-grid-drift {
+  to { background-position: 62px 62px, -62px 62px; }
+}
+
+@keyframes classic-nebula-drift {
+  from { transform: translate3d(-1.5%, 1%, 0) scale(1); }
+  to { transform: translate3d(1.5%, -1%, 0) scale(1.05); }
+}
+
+@keyframes classic-console-pulse {
+  0%, 100% { box-shadow: 0 44px 110px rgba(0, 0, 0, .7), 0 0 0 1px rgba(192, 132, 252, .045), inset 0 1px 0 rgba(255, 255, 255, .05); }
+  50% { box-shadow: 0 44px 110px rgba(0, 0, 0, .7), 0 0 28px rgba(168, 85, 247, .16), inset 0 1px 0 rgba(255, 255, 255, .08); }
+}
+
+html[data-motion="subtle"] body.hydra-companion::before,
+html[data-motion="subtle"] body.hydra-companion::after,
+html[data-motion="subtle"] body.hydra-companion .aurora {
+  animation-duration: 120s;
+}
+
+html[data-motion="off"] body.hydra-companion::before,
+html[data-motion="off"] body.hydra-companion::after,
+html[data-motion="off"] body.hydra-companion .aurora {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.hydra-workspace::before,
+  body.hydra-workspace::after,
+  body.hydra-workspace #shell:not([hidden]) .card,
+  body.hydra-workspace .brand img,
+  body.hydra-classic::before,
+  body.hydra-classic::after,
+  body.hydra-classic .ambient-field,
+  body.hydra-classic .ambient-field::after,
+  body.hydra-classic .console {
+    animation: none !important;
+  }
+
+  body.hydra-workspace .card,
+  body.hydra-workspace .switch,
+  body.hydra-workspace button.primary,
+  body.hydra-classic .tab-btn {
+    transition: none !important;
+  }
+}

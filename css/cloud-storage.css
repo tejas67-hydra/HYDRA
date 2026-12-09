@@ -1,0 +1,416 @@
+.cloud-storage {
+  display: grid;
+  gap: 12px;
+  color: var(--text);
+}
+
+.cloud-storage [hidden] {
+  display: none !important;
+}
+
+.cloud-storage__lock,
+.cloud-storage__panel {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg, 16px);
+  background: linear-gradient(145deg, var(--glass-2), var(--glass-deep));
+  box-shadow: var(--shadow-1);
+}
+
+.cloud-storage__lock {
+  max-width: 520px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.cloud-storage__lock-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--accent-strong);
+  font-size: 24px;
+  box-shadow: 0 0 24px var(--accent-soft);
+}
+
+.cloud-storage__lock h3,
+.cloud-storage__head h3 {
+  margin: 2px 0 6px;
+  color: var(--text);
+  font-size: 19px;
+}
+
+.cloud-storage__lock p {
+  max-width: 58ch;
+  margin: 5px auto;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.cloud-storage__unlock-form {
+  display: grid;
+  gap: 7px;
+  max-width: 340px;
+  margin: 16px auto 0;
+  text-align: left;
+}
+
+.cloud-storage__unlock-form label,
+.cloud-storage__toolbar label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+.cloud-storage__unlock-row,
+.cloud-storage__head,
+.cloud-storage__head-actions,
+.cloud-storage__panel-head,
+.cloud-storage__manager-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cloud-storage__unlock-row .input {
+  min-width: 0;
+  flex: 1;
+}
+
+.cloud-storage__content {
+  display: grid;
+  gap: 12px;
+}
+
+.cloud-storage__head {
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg, 16px);
+  background: radial-gradient(circle at 85% 20%, var(--accent-soft), transparent 42%), var(--glass-deep);
+}
+
+.cloud-storage__head .eyebrow,
+.cloud-storage__panel .eyebrow,
+.cloud-storage__lock .eyebrow,
+.cloud-storage__sync .eyebrow {
+  margin: 0 0 5px;
+  color: var(--accent-strong);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: .14em;
+}
+
+.cloud-storage__muted {
+  color: var(--text-faint);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.cloud-storage__muted code {
+  color: var(--text-dim);
+}
+
+.cloud-storage__chip {
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 99px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.cloud-storage__chip[data-state="online"] {
+  border-color: hsl(155 70% 55% / .48);
+  color: hsl(155 78% 70%);
+}
+
+.cloud-storage__chip[data-state="setup"] {
+  border-color: hsl(35 85% 60% / .48);
+  color: hsl(35 90% 72%);
+}
+
+.cloud-storage__status {
+  min-height: 1.3em;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 10.5px;
+}
+
+.cloud-storage__notice {
+  padding: 10px 12px;
+  border: 1px solid hsl(35 85% 60% / .3);
+  border-radius: 10px;
+  background: hsl(35 85% 60% / .07);
+  color: hsl(35 90% 76%);
+  font-size: 11px;
+}
+
+.cloud-storage__panel-head {
+  align-items: flex-start;
+}
+
+.cloud-storage__used {
+  display: block;
+  margin-top: 6px;
+  font-size: clamp(20px, 3vw, 28px);
+}
+
+.cloud-storage__orb {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 86px;
+  height: 86px;
+  flex: 0 0 86px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, var(--accent-soft), transparent 48%), conic-gradient(var(--accent), var(--accent-3), var(--bg-3), var(--accent));
+  box-shadow: inset -10px -8px 18px rgba(0, 0, 0, .55), 0 0 22px var(--accent-soft);
+  transform: perspective(260px) rotateY(-12deg);
+  text-align: center;
+}
+
+.cloud-storage__orb strong {
+  color: #fff;
+  font: 700 11px/1.2 var(--font-mono);
+}
+
+.cloud-storage__orb small {
+  margin-top: 3px;
+  color: var(--text-dim);
+  font: 8px var(--font-mono);
+  letter-spacing: .12em;
+}
+
+.cloud-storage__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 10px;
+  color: var(--text);
+  font-size: 11px;
+}
+
+.cloud-storage__consent input {
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+
+.cloud-storage__consent small {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-faint);
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.cloud-storage__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cloud-storage__categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 7px;
+}
+
+.cloud-storage__category {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--glass);
+}
+
+.cloud-storage__category strong,
+.cloud-storage__category span {
+  display: block;
+}
+
+.cloud-storage__category strong {
+  color: var(--text);
+  font-size: 10px;
+}
+
+.cloud-storage__category span {
+  margin-top: 4px;
+  color: var(--text-faint);
+  font-size: 9px;
+}
+
+.cloud-storage__recent,
+.cloud-storage__analytics,
+.cloud-storage__security,
+.cloud-storage__files,
+.cloud-storage__results {
+  display: grid;
+  gap: 6px;
+}
+
+.cloud-storage__recent-row,
+.cloud-storage__file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--glass);
+}
+
+.cloud-storage__recent-row strong,
+.cloud-storage__file-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cloud-storage__recent-row > span {
+  color: var(--text-faint);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.cloud-storage__analytics-row {
+  display: grid;
+  grid-template-columns: 90px minmax(40px, 1fr) 38px;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-dim);
+  font-size: 9px;
+}
+
+.cloud-storage__analytics-row progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent);
+}
+
+.cloud-storage__chart {
+  position: relative;
+  width: 142px;
+  height: 142px;
+  margin: 14px auto 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: conic-gradient(var(--bg-3) 0deg 360deg);
+  box-shadow: inset -12px -10px 22px rgba(0, 0, 0, .55), 0 0 20px var(--accent-soft);
+  transform: perspective(420px) rotateX(15deg) rotateZ(-6deg);
+}
+
+.cloud-storage__chart::before {
+  position: absolute;
+  inset: 27%;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, var(--accent-soft), transparent 48%), var(--bg-1);
+  content: "";
+}
+
+.cloud-storage__chart::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--accent-strong);
+  content: "CATEGORY SHARE";
+  font: 700 8px/1.4 var(--font-mono);
+  text-align: center;
+  transform: rotateZ(6deg);
+}
+
+.cloud-storage__security {
+  margin-top: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.cloud-storage__security span {
+  padding: 7px 8px;
+  border-left: 2px solid hsl(155 70% 55% / .7);
+  background: var(--glass);
+  color: var(--text-dim);
+  font-size: 9px;
+}
+
+.cloud-storage__security .is-pending {
+  border-color: hsl(35 85% 60% / .7);
+  color: hsl(35 90% 76%);
+}
+
+.cloud-storage__manager-head {
+  margin-bottom: 12px;
+}
+
+.cloud-storage__toolbar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.cloud-storage__toolbar label {
+  min-width: 150px;
+}
+
+.cloud-storage__toolbar .input,
+.cloud-storage__sync .input {
+  min-width: 0;
+  width: 100%;
+}
+
+.cloud-storage__toolbar .cloud-storage__search {
+  flex: 1;
+}
+
+.cloud-storage__sync {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.cloud-storage__sync > div {
+  flex: 1 1 240px;
+}
+
+.cloud-storage__sync select {
+  max-width: 180px;
+}
+
+@media (max-width: 720px) {
+  .cloud-storage__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cloud-storage__head {
+    align-items: flex-start;
+  }
+
+  .cloud-storage__toolbar label {
+    flex: 1 1 140px;
+  }
+
+  .cloud-storage__sync select {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+}

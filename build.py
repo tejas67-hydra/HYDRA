@@ -103,9 +103,9 @@ def build_js() -> str:
     for path in modules:
         mid = path.stem
         chunks.append(f"__def({json.dumps(mid)}, function () {{")
-        chunks.append(transform(path.read_text()))
+        chunks.append(transform(path.read_text(encoding="utf-8")))
         chunks.append("});")
-    entry = (ROOT / ENTRY).read_text()
+    entry = (ROOT / ENTRY).read_text(encoding="utf-8")
     chunks.append("__def('__entry', function () {")
     chunks.append(transform(entry))
     chunks.append("});")
@@ -124,16 +124,18 @@ CSS_ORDER = [
     "css/cv.css",
     "css/world.css",
     "css/extras.css",
+    "css/cloud-storage.css",
     "css/auth.css",
     "css/motion.css",
     "css/pack.css",
     "css/mobile.css",
+    "css/ambient-motion.css",
 ]
 
 
 def build_html(js: str) -> str:
-    html = (ROOT / "index.html").read_text()
-    css = "\n".join((ROOT / name).read_text() for name in CSS_ORDER)
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    css = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in CSS_ORDER)
     html = re.sub(r'\s*<link rel="stylesheet"[^>]*>', "", html)
     html = re.sub(
         r"\s*<script type=\"module\" src=\"script.js\"></script>", "", html
@@ -150,11 +152,11 @@ def build_html(js: str) -> str:
     # so inline both. The nav bar is markup the bundle does not own.
     html = re.sub(r'\s*<script src="js/config\.js"></script>', "", html)
     html = re.sub(r'\s*<script src="js/nav\.js" defer></script>', "", html)
-    config = (JS / "config.js").read_text()
-    nav = (JS / "nav.js").read_text()
+    config = (JS / "config.js").read_text(encoding="utf-8")
+    nav = (JS / "nav.js").read_text(encoding="utf-8")
     # The switcher is an ES module; strip the module syntax so it can run inline
     # against the bundle's universal instance exposed on window.
-    switcher = (JS / "app-switcher.js").read_text()
+    switcher = (JS / "app-switcher.js").read_text(encoding="utf-8")
     switcher = switcher.replace("import universal from './universal.js';", "const universal = window.hydraUniversal;")
     switcher = switcher.replace("export async function initAppSwitcher", "async function initAppSwitcher")
     switcher = switcher.replace("export default initAppSwitcher;", "")
@@ -171,19 +173,19 @@ def build_html(js: str) -> str:
 def sync_versions():
     """Keep the service worker cache name in step with the app version."""
     version = re.search(
-        r"export const VERSION = '([^']+)'", (JS / "updater.js").read_text()
+        r"export const VERSION = '([^']+)'", (JS / "updater.js").read_text(encoding="utf-8")
     ).group(1)
     sw = ROOT / "sw.js"
-    text = re.sub(r"const CACHE = 'hydra-v[^']+';", f"const CACHE = 'hydra-v{version}';", sw.read_text())
-    sw.write_text(text)
+    text = re.sub(r"const CACHE = 'hydra-v[^']+';", f"const CACHE = 'hydra-v{version}';", sw.read_text(encoding="utf-8"))
+    sw.write_text(text, encoding="utf-8")
     return version
 
 
 def main():
     sync_versions()
     js = build_js()
-    (ROOT / "hydra.bundle.js").write_text(js)
-    (ROOT / "HYDRA.html").write_text(build_html(js))
+    (ROOT / "hydra.bundle.js").write_text(js, encoding="utf-8")
+    (ROOT / "HYDRA.html").write_text(build_html(js), encoding="utf-8")
     print(f"bundle: {len(js):,} bytes, html: {(ROOT / 'HYDRA.html').stat().st_size:,} bytes")
 
 

@@ -9,6 +9,7 @@ import { music } from './music.js';
 import { learning } from './learning.js';
 import { emotion, EMOTIONS } from './emotion.js';
 import { plugins } from './plugins.js';
+import { initCloudStorage } from './cloud-storage.js';
 
 const viewActive = (name) => document.body.dataset.view === name;
 const notify = (payload) => bus.emit('notify', payload);
@@ -946,6 +947,7 @@ function initWindows() {
 /* =============================== INIT =============================== */
 
 export function initExtras() {
+  initCloudStorage();
   initFiles();
   initGames();
   initStats();

@@ -1,7 +1,9 @@
 {
-  "version": "2.10.0",
-  "build": "2026.11.22",
+  "version": "2.10.5",
+  "build": "2026.12.09",
   "notes": [
+    "Private HYDRA cloud storage with per-account hydra storage folders, file management, analytics and manual sync",
+    "Cloud storage requires server-side Supabase setup; the 0909 storage view code is not account authentication",
     "Profile studio: change your display name and picture, and it follows you into all three apps",
     "A profile photo prompt generator with styles, moods and palettes, plus an offline avatar generator",
     "Workspace shows your name and picture with a one-click Edit profile button",

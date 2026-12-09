@@ -161,6 +161,28 @@ server log instead of being emailed.
 Voice replies are off by default. Turn them on in Settings → Voice, and press Escape to stop
 one mid-sentence.
 
+## Private cloud storage
+
+The **Files** view includes a private `hydra storage` folder scoped to the signed-in HYDRA
+account. The storage view code is `0909`; it is only a convenience lock, not account
+authentication. Sign in to HYDRA to access files. Each upload is limited to 50 MB.
+
+To enable cloud storage on a deployment:
+
+1. Create a Supabase project and run `supabase/migrations/20261209000000_hydra_storage.sql`
+   in its SQL editor.
+2. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on the HYDRA API server. Keep the
+   service-role key server-side only, and set a unique `SESSION_SECRET` of at least 32
+   characters.
+3. Deploy the API and frontend. Cloud storage stays unavailable until these server settings
+   and the migration are in place.
+
+Users must enable cloud storage in the Files view. AI-memory sync also requires the existing
+HYDRA AI-memory consent. File upload, download, delete, folders, search, analytics, and
+manual settings/memory/robot-config backup and restore are supported. Provider quota is not
+displayed. This feature does not provide automatic backup, real-time sync, 10 TB storage,
+two-factor authentication, sharing, version history, or Trash recovery.
+
 ## Add HYDRA to your devices
 
 Device → **+ Add HYDRA**:

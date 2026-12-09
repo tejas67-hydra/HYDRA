@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 const express = require('express');
 const session = require('express-session');
 const sqlite3 = require('sqlite3').verbose();
@@ -17,6 +19,15 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'https://tejas67-hydra.g
 app.set('trust proxy', 1);
 const ADMIN_CODE = '0909';
 const SALT_ROUNDS = 12;
+const DEFAULT_SESSION_SECRET = 'hydra-secret-key-change-in-production';
+const SESSION_SECRET = String(process.env.SESSION_SECRET || '').trim();
+
+if (process.env.SUPABASE_SERVICE_ROLE_KEY &&
+    (!SESSION_SECRET || SESSION_SECRET.length < 32 ||
+      SESSION_SECRET === DEFAULT_SESSION_SECRET ||
+      SESSION_SECRET === 'replace-with-a-random-secret-at-least-32-chars')) {
+  throw new Error('Set a unique SESSION_SECRET of at least 32 characters before enabling Supabase cloud storage.');
+}
 
 // Security middleware
 app.use(helmet({
@@ -29,11 +40,11 @@ app.use(cors({
     return callback(null, false);
   },
   credentials: true,
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Hydra-Content-Type'],
   exposedHeaders: ['Content-Length'],
   maxAge: 86400,
 }));
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // Rate limiting
@@ -157,6 +168,12 @@ function initializeDatabase() {
       UNIQUE(user_id, memory_key)
     )`);
 
+    db.run(`CREATE TABLE IF NOT EXISTS cloud_consents (
+      user_id TEXT PRIMARY KEY,
+      enabled INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    )`);
+
     db.run(`CREATE TABLE IF NOT EXISTS known_devices (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id TEXT NOT NULL,
@@ -222,6 +239,124 @@ function dbRun(sql, params = []) {
       else resolve(this);
     });
   });
+}
+
+const CLOUD_BUCKET = 'hydra-files';
+const CLOUD_ROOT_FOLDER = 'hydra storage';
+const CLOUD_DATA_KEYS = new Set(['settings', 'ai-memory', 'robot-config']);
+const CLOUD_FILE_LIMIT = 50 * 1024 * 1024;
+const CLOUD_DATA_LIMIT = 256 * 1024;
+
+function getSupabaseConfig() {
+  const projectUrl = String(process.env.SUPABASE_URL || '').trim();
+  const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!projectUrl || !serviceKey) return null;
+
+  const parsedUrl = new URL(projectUrl);
+  if (parsedUrl.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsedUrl.hostname)) {
+    const error = new Error('SUPABASE_URL must use HTTPS.');
+    error.status = 503;
+    throw error;
+  }
+  return { projectUrl: parsedUrl.origin, serviceKey };
+}
+
+async function supabaseFetch(endpoint, options = {}) {
+  const config = getSupabaseConfig();
+  if (!config) {
+    const error = new Error('Cloud storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
+    error.status = 503;
+    throw error;
+  }
+  return fetch(config.projectUrl + endpoint, {
+    ...options,
+    headers: {
+      apikey: config.serviceKey,
+      Authorization: `Bearer ${config.serviceKey}`,
+      ...options.headers,
+    },
+  });
+}
+
+async function supabaseJson(endpoint, options = {}) {
+  const response = await supabaseFetch(endpoint, options);
+  const text = await response.text();
+  if (!response.ok) {
+    const error = new Error(`Supabase request failed (${response.status}): ${text.slice(0, 500)}`);
+    error.status = response.status === 404 ? 503 : 502;
+    throw error;
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+function sendCloudError(res, error, operation) {
+  console.error(`${operation}:`, error.message);
+  const status = error.status === 503 ? 503 : 502;
+  const message = status === 503
+    ? error.message
+    : 'Cloud storage request failed. Check the server logs and Supabase setup.';
+  res.status(status).json({ error: message });
+}
+
+function validateCloudPath(value, allowEmpty = false) {
+  const raw = String(value || '');
+  if (!raw && allowEmpty) return '';
+  if (!raw || raw.length > 1024 || raw.includes('\\') || raw.includes('\0') || raw.startsWith('/')) {
+    throw new Error('A valid relative storage path is required.');
+  }
+  const segments = raw.split('/');
+  const invalidSegment = segments.some((part) => (
+    !part || part === '.' || part === '..' || part.length > 255 || part === '.hydra-folder'
+  ));
+  if (invalidSegment) {
+    throw new Error('Storage paths cannot contain empty, dot, parent, or reserved segments.');
+  }
+  return segments.join('/');
+}
+
+function storageUserRoot(userId) {
+  return `users/${encodeURIComponent(userId)}/${encodeURIComponent(CLOUD_ROOT_FOLDER)}`;
+}
+
+function storageUserPrefix(userId) {
+  return `users/${encodeURIComponent(userId)}/${CLOUD_ROOT_FOLDER}`;
+}
+
+function storageObjectPath(userId, relativePath) {
+  return `${storageUserRoot(userId)}/${relativePath.split('/').map(encodeURIComponent).join('/')}`;
+}
+
+async function ensureCloudRootFolder(userId) {
+  const markerPath = storageObjectPath(userId, '.hydra-folder');
+  const response = await supabaseFetch(`/storage/v1/object/${CLOUD_BUCKET}/${markerPath}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' },
+    body: Buffer.alloc(0),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    const error = new Error(`Supabase request failed (${response.status}): ${detail.slice(0, 500)}`);
+    error.status = response.status === 404 ? 503 : 502;
+    throw error;
+  }
+  await response.text();
+}
+
+async function requireCloudStorage(req, res, next) {
+  try {
+    const consent = await dbGet('SELECT enabled FROM cloud_consents WHERE user_id = ?', [req.session.userId]);
+    if (!consent || consent.enabled !== 1) {
+      return res.status(403).json({ error: 'Enable cloud storage in HYDRA before using it.' });
+    }
+    if (!getSupabaseConfig()) {
+      return res.status(503).json({ error: 'Cloud storage is not configured. Ask the administrator to configure Supabase.' });
+    }
+    next();
+  } catch (error) {
+    if (error.status === 503) return res.status(503).json({ error: error.message });
+    console.error('Cloud storage authorization failed:', error.message);
+    res.status(500).json({ error: 'Could not verify cloud storage access.' });
+  }
 }
 
 const MEMORY_KEYS = ['nickname', 'favorite_tools', 'preferred_greeting', 'custom_preferences', 'saved_notes', 'last_conversation'];
@@ -1427,6 +1562,295 @@ app.post('/api/device/confirm', requireAuth, async (req, res) => {
     res.json({ message: "Confirmed. Welcome back — this device is trusted." });
   } catch (error) {
     res.status(500).json({ error: 'Could not confirm device.' });
+  }
+});
+
+app.get('/api/cloud/status', requireAuth, async (req, res) => {
+  try {
+    const consent = await dbGet('SELECT enabled FROM cloud_consents WHERE user_id = ?', [req.session.userId]);
+    const configured = Boolean(getSupabaseConfig());
+    if (configured && consent && consent.enabled === 1) {
+      await ensureCloudRootFolder(req.session.userId);
+    }
+    res.json({
+      configured,
+      enabled: Boolean(consent && consent.enabled === 1),
+      rootFolder: CLOUD_ROOT_FOLDER,
+    });
+  } catch (error) {
+    if (error.status) return sendCloudError(res, error, 'Could not check cloud storage');
+    console.error('Could not check cloud storage:', error.message);
+    res.status(500).json({ error: 'Could not check cloud storage status.' });
+  }
+});
+
+app.post('/api/cloud/consent', requireAuth, async (req, res) => {
+  try {
+    if (!req.body || typeof req.body.enabled !== 'boolean') {
+      return res.status(400).json({ error: 'Cloud storage consent must be true or false.' });
+    }
+    const enabled = req.body.enabled;
+    await dbRun(
+      `INSERT INTO cloud_consents (user_id, enabled, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET enabled = excluded.enabled, updated_at = excluded.updated_at`,
+      [req.session.userId, enabled ? 1 : 0, getCurrentTimestamp()]
+    );
+    res.json({ enabled });
+  } catch (error) {
+    console.error('Could not update cloud storage consent:', error.message);
+    res.status(500).json({ error: 'Could not update cloud storage consent.' });
+  }
+});
+
+app.get('/api/cloud/summary', requireAuth, requireCloudStorage, async (req, res) => {
+  try {
+    const summary = await supabaseJson('/rest/v1/rpc/hydra_storage_summary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_user_id: req.session.userId }),
+    });
+    res.json(summary);
+  } catch (error) {
+    if (error.status) return sendCloudError(res, error, 'Could not load cloud analytics');
+    console.error('Could not load cloud analytics:', error.message);
+    res.status(500).json({ error: 'Could not load cloud analytics.' });
+  }
+});
+
+app.get('/api/cloud/files', requireAuth, requireCloudStorage, async (req, res) => {
+  try {
+    const folder = validateCloudPath(req.query.folder, true);
+    const ownerPrefix = `${storageUserPrefix(req.session.userId)}/`;
+    const prefix = ownerPrefix + (folder ? `${folder}/` : '');
+    const objects = await supabaseJson(`/storage/v1/object/list/${CLOUD_BUCKET}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prefix,
+        limit: 100,
+        offset: 0,
+        sortBy: { column: 'name', order: 'asc' },
+      }),
+    });
+    res.json({
+      folder,
+      files: (Array.isArray(objects) ? objects : []).map((object) => ({
+        name: object.name,
+        isFolder: object.id === null,
+        updatedAt: object.updated_at || object.created_at || null,
+        size: object.metadata && object.metadata.size ? object.metadata.size : 0,
+      })),
+    });
+  } catch (error) {
+    if (error.status) return sendCloudError(res, error, 'Could not list cloud files');
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/cloud/search', requireAuth, requireCloudStorage, async (req, res) => {
+  try {
+    const query = String(req.query.q || '').trim().replace(/[^\w .-]/g, '').slice(0, 80);
+    if (!query) return res.status(400).json({ error: 'Enter a file name or search term.' });
+    const params = new URLSearchParams({
+      select: 'file_path,file_size,content_type,updated_at',
+      user_id: `eq.${req.session.userId}`,
+      file_path: `ilike.*${query}*`,
+      order: 'updated_at.desc',
+      limit: '50',
+    });
+    const results = await supabaseJson(`/rest/v1/hydra_cloud_files?${params.toString()}`);
+    res.json({ results: Array.isArray(results) ? results : [] });
+  } catch (error) {
+    if (error.status) return sendCloudError(res, error, 'Could not search cloud files');
+    console.error('Could not search cloud files:', error.message);
+    res.status(500).json({ error: 'Could not search cloud files.' });
+  }
+});
+
+app.post('/api/cloud/folders', requireAuth, requireCloudStorage, async (req, res) => {
+  try {
+    const folder = validateCloudPath(req.body && req.body.path);
+    const markerPath = storageObjectPath(req.session.userId, `${folder}/.hydra-folder`);
+    const response = await supabaseFetch(`/storage/v1/object/${CLOUD_BUCKET}/${markerPath}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' },
+      body: Buffer.alloc(0),
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      const error = new Error(`Supabase request failed (${response.status}): ${detail.slice(0, 500)}`);
+      error.status = response.status === 404 ? 503 : 502;
+      throw error;
+    }
+    await response.text();
+    res.status(201).json({ path: folder });
+  } catch (error) {
+    if (error.status) return sendCloudError(res, error, 'Could not create cloud folder');
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.put(
+  '/api/cloud/file',
+  requireAuth,
+  requireCloudStorage,
+  express.raw({ type: 'application/octet-stream', limit: CLOUD_FILE_LIMIT }),
+  async (req, res) => {
+    try {
+      const filePath = validateCloudPath(req.query.path);
+      if (!Buffer.isBuffer(req.body)) {
+        return res.status(415).json({ error: 'Upload files as application/octet-stream.' });
+      }
+      const requestedType = String(req.get('x-hydra-content-type') || 'application/octet-stream');
+      const contentType = /^[\w.+-]+\/[\w.+-]+$/.test(requestedType) ? requestedType : 'application/octet-stream';
+      const objectPath = storageObjectPath(req.session.userId, filePath);
+      const response = await supabaseFetch(`/storage/v1/object/${CLOUD_BUCKET}/${objectPath}`, {
+        method: 'POST',
+        headers: { 'Content-Type': contentType, 'x-upsert': 'false' },
+        body: req.body,
+      });
+      if (!response.ok) {
+        const detail = await response.text();
+        const error = new Error(`Supabase request failed (${response.status}): ${detail.slice(0, 500)}`);
+        error.status = response.status === 404 ? 503 : 502;
+        throw error;
+      }
+      await response.text();
+      const metadataQuery = new URLSearchParams({ on_conflict: 'user_id,file_path' });
+      try {
+        await supabaseJson(`/rest/v1/hydra_cloud_files?${metadataQuery.toString()}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates,return=minimal',
+          },
+          body: JSON.stringify([{
+            user_id: req.session.userId,
+            file_path: filePath,
+            content_type: contentType,
+            file_size: req.body.length,
+            updated_at: getCurrentTimestamp(),
+          }]),
+        });
+      } catch (error) {
+        try {
+          await supabaseJson(`/storage/v1/object/${CLOUD_BUCKET}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prefixes: [objectPath] }),
+          });
+        } catch (rollbackError) {
+          console.error('Cloud upload rollback failed:', rollbackError.message);
+        }
+        throw error;
+      }
+      res.status(201).json({ path: filePath, size: req.body.length });
+    } catch (error) {
+      if (error.status) return sendCloudError(res, error, 'Could not upload cloud file');
+      res.status(400).json({ error: error.message });
+    }
+  }
+);
+
+app.get('/api/cloud/file', requireAuth, requireCloudStorage, async (req, res) => {
+  try {
+    const filePath = validateCloudPath(req.query.path);
+    const objectPath = storageObjectPath(req.session.userId, filePath);
+    const response = await supabaseFetch(`/storage/v1/object/authenticated/${CLOUD_BUCKET}/${objectPath}`);
+    if (!response.ok) {
+      const detail = await response.text();
+      const error = new Error(`Supabase request failed (${response.status}): ${detail.slice(0, 500)}`);
+      error.status = response.status === 404 ? 404 : 502;
+      throw error;
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    res.type(response.headers.get('content-type') || 'application/octet-stream');
+    res.attachment(path.posix.basename(filePath));
+    res.send(buffer);
+  } catch (error) {
+    if (error.status === 404) return res.status(404).json({ error: 'Cloud file not found.' });
+    if (error.status) return sendCloudError(res, error, 'Could not download cloud file');
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.delete('/api/cloud/file', requireAuth, requireCloudStorage, async (req, res) => {
+  try {
+    const filePath = validateCloudPath(req.query.path);
+    await supabaseJson(`/storage/v1/object/${CLOUD_BUCKET}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefixes: [storageObjectPath(req.session.userId, filePath)] }),
+    });
+    const metadataQuery = new URLSearchParams({
+      user_id: `eq.${req.session.userId}`,
+      file_path: `eq.${filePath}`,
+    });
+    await supabaseJson(`/rest/v1/hydra_cloud_files?${metadataQuery.toString()}`, { method: 'DELETE' });
+    res.json({ deleted: filePath });
+  } catch (error) {
+    if (error.status) return sendCloudError(res, error, 'Could not delete cloud file');
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/cloud/data', requireAuth, requireCloudStorage, async (req, res) => {
+  try {
+    const consent = await memoryConsent(req.session.userId);
+    const params = new URLSearchParams({
+      select: 'data_key,value_json,updated_at',
+      user_id: `eq.${req.session.userId}`,
+      order: 'data_key.asc',
+    });
+    const records = await supabaseJson(`/rest/v1/hydra_cloud_data?${params.toString()}`);
+    res.json({
+      data: (Array.isArray(records) ? records : [])
+        .filter((record) => record.data_key !== 'ai-memory' || consent.granted),
+    });
+  } catch (error) {
+    if (error.status) return sendCloudError(res, error, 'Could not read cloud sync data');
+    console.error('Could not read cloud sync data:', error.message);
+    res.status(500).json({ error: 'Could not read cloud sync data.' });
+  }
+});
+
+app.put('/api/cloud/data', requireAuth, requireCloudStorage, async (req, res) => {
+  try {
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({ error: 'A JSON cloud data object is required.' });
+    }
+    const { key, value } = req.body;
+    if (!CLOUD_DATA_KEYS.has(key) || value === undefined) {
+      return res.status(400).json({ error: 'Use a supported cloud data key and provide a value.' });
+    }
+    if (Buffer.byteLength(JSON.stringify(value), 'utf8') > CLOUD_DATA_LIMIT) {
+      return res.status(413).json({ error: 'Cloud sync data must be 256 KB or smaller.' });
+    }
+    if (key === 'ai-memory') {
+      const consent = await memoryConsent(req.session.userId);
+      if (!consent.granted) {
+        return res.status(403).json({ error: 'Enable AI memory in HYDRA before syncing it.' });
+      }
+    }
+    const params = new URLSearchParams({ on_conflict: 'user_id,data_key' });
+    const records = await supabaseJson(`/rest/v1/hydra_cloud_data?${params.toString()}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=representation',
+      },
+      body: JSON.stringify([{
+        user_id: req.session.userId,
+        data_key: key,
+        value_json: value,
+        updated_at: getCurrentTimestamp(),
+      }]),
+    });
+    res.json({ record: Array.isArray(records) ? records[0] : null });
+  } catch (error) {
+    if (error.status) return sendCloudError(res, error, 'Could not save cloud sync data');
+    console.error('Could not save cloud sync data:', error.message);
+    res.status(500).json({ error: 'Could not save cloud sync data.' });
   }
 });
 
