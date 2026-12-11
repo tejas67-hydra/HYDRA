@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#07030f" />
+  <meta name="author" content="Tejaswin P" />
+  <meta name="creator" content="Tejaswin P" />
+  <meta name="copyright" content="© 2026 Tejaswin P. All Rights Reserved." />
   <title>HYDRA // LOCAL AI CHAT</title>
   <style>
     :root {
@@ -180,6 +183,8 @@
     .attach-button input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
     .composer button[type="submit"] { padding: 7px 12px; background: linear-gradient(135deg, #6e36a4, #321751); font-size: 10px; font-weight: 700; }
     .disclaimer { width: min(850px, 100%); margin: 7px auto 0; }
+    .creator-attribution { width: min(850px, 100%); margin: 6px auto 0; color: var(--muted); font-size: 9px; line-height: 1.5; text-align: center; }
+    .creator-attribution a { color: var(--bright); }
     @media (max-width: 650px) {
       .settings { grid-template-columns: 1fr; }
       .settings-intro { grid-column: auto; }
@@ -275,6 +280,7 @@
     <p class="voice-input-status" id="voiceInputStatus" role="status" aria-live="polite">Voice input uses your browser’s speech recognizer. Audio handling depends on your browser; the transcript is sent to HYDRA’s local model.</p>
     <span class="sr-only" id="voiceInputHelp">Press to speak one prompt. HYDRA sends the final transcription when recognition ends. Press Escape to cancel.</span>
     <p class="disclaimer">Chat prompts run locally. If ElevenLabs voice is configured, reply text is sent to ElevenLabs for speech; otherwise browser speech is used. Browser actions only prepare a draft after your approval and never send it.</p>
+    <p class="creator-attribution">Created, Designed &amp; Developed by Tejaswin P · © 2026 Tejaswin P. All Rights Reserved. · <a href="hydra-about.html">About HYDRA</a></p>
   </footer>
 
   <script type="module">

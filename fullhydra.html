@@ -11,6 +11,9 @@
   <meta http-equiv="pragma" content="no-cache" />
   <meta http-equiv="expires" content="0" />
   <meta name="description" content="HYDRA is a three-headed battlebot intelligence: two heads curse your hardware, the third tells them to shut up." />
+  <meta name="author" content="Tejaswin P" />
+  <meta name="creator" content="Tejaswin P" />
+  <meta name="copyright" content="© 2026 Tejaswin P. All Rights Reserved." />
   <title>HYDRA // TRI-CORE BATTLE INTELLIGENCE</title>
   <link rel="icon" href="hydra-icon.jpg" />
   <link rel="manifest" href="./manifest.classic.json" />
@@ -3614,7 +3617,24 @@ body.is-thinking .rings span:nth-child(2) { animation-duration: 5s; }
   bottom: max(24px, env(safe-area-inset-bottom));
   color: #8a74a7;
   font-size: 9px;
-  letter-spacing: .2em;
+  line-height: 1.6;
+  letter-spacing: .08em;
+  text-align: center;
+  width: min(94vw, 620px);
+}
+.boot-footer span { display: block; }
+.boot-footer .creator-line { color: #d8b4fe; letter-spacing: .02em; }
+.boot-footer .copyright-line { color: #8a74a7; font-size: 8px; letter-spacing: .02em; }
+.creator-login {
+  margin: 14px 0 0;
+  color: #d8b4fe;
+  font: 600 11px/1.5 system-ui, -apple-system, sans-serif;
+  text-align: center;
+}
+.creator-login small {
+  display: block;
+  color: rgba(255,255,255,.5);
+  font: 10px/1.5 system-ui, -apple-system, sans-serif;
 }
 
 @keyframes bootDot {
@@ -4409,7 +4429,7 @@ button:not(:disabled):active {
         <img class="boot-mascot" src="./hydra-icon-192.png" alt="" />
       </div>
       <div class="boot-status" aria-live="polite">MISSION STATUS<strong>READY</strong></div>
-      <p class="boot-footer">POWERING ON // HYDRA OS v3.0</p>
+      <p class="boot-footer"><span>POWERING ON // HYDRA OS v3.0</span><span class="creator-line">Created, Designed &amp; Developed by Tejaswin P</span><span class="copyright-line">© 2026 Tejaswin P. All Rights Reserved.</span></p>
     </div>
   </section>
 
@@ -4437,7 +4457,9 @@ button:not(:disabled):active {
       <div class="login-footer">
         <a href="#">Privacy</a>
         <a href="#">Help</a>
+        <a href="hydra-about.html">About HYDRA</a>
       </div>
+      <p class="creator-login">Created, Designed &amp; Developed by Tejaswin P<small>© 2026 Tejaswin P. All Rights Reserved.</small></p>
     </div>
   </section>
 
@@ -5429,6 +5451,7 @@ button:not(:disabled):active {
               <article class="manual-item"><h3>ANALYZE AN IMAGE</h3><p>Open Health Head, choose an image in Battlebot Scan, set a Pollinations vision key, then select ANALYZE. The selected image is sent to Pollinations; do not upload sensitive images.</p></article>
             </div>
             <p class="manual-safety-note">For a shareable, app-only guide, <a href="./hydra-app-guide.html" target="_blank" rel="noopener noreferrer">open the HYDRA app guide</a> or copy this link: <code>https://tejas67-hydra.github.io/HYDRA/hydra-app-guide.html</code>.</p>
+            <p class="manual-safety-note">Created, Designed &amp; Developed by Tejaswin P · © 2026 Tejaswin P. All Rights Reserved. · <a href="./hydra-about.html">About HYDRA</a></p>
             <form class="manual-question-form" id="manualQuestionForm"><label class="sr-only" for="manualQuestionInput">Ask C-HED about using the HYDRA app</label><input id="manualQuestionInput" maxlength="180" placeholder="ASK C-HED ABOUT THE APP…" autocomplete="off" /><button type="submit" class="rig-btn">ASK C-HED</button></form>
             <p class="manual-answer" id="manualAnswer" role="status" aria-live="polite" hidden></p>
           </div>
@@ -5442,7 +5465,7 @@ button:not(:disabled):active {
       <dialog id="installHelpDialog"><div class="dialog-card"><h2>ADD HYDRA TO YOUR DEVICE</h2><p>Use your browser menu to install the app or add it to your home screen. On iPhone or iPad, use Safari Share → Add to Home Screen.</p><button type="button" class="rig-btn" id="installHelpCloseBtn">CLOSE</button></div></dialog>
     </main>
 
-    <p class="page-foot">TWO CURSE HEADS. ONE GATEKEEPER. ONE SHUT-UP. BUILT ON QODER SITES + CLOUD AGENTS.</p>
+    <p class="page-foot" style="text-transform:none;letter-spacing:.08em">Created, Designed &amp; Developed by Tejaswin P · © 2026 Tejaswin P. All Rights Reserved. · TWO CURSE HEADS. ONE GATEKEEPER. ONE SHUT-UP.</p>
   </div>
 
       <div class="tab-panel" id="panel-navigation" data-panel="navigation" role="tabpanel" aria-labelledby="tab-navigation" hidden>
@@ -11385,6 +11408,18 @@ button:not(:disabled):active {
       });
     }
     if (name === 'Settings') {
+      const creator = document.createElement('article');
+      const creatorTitle = document.createElement('strong');
+      creatorTitle.textContent = 'Creator';
+      const creatorCredit = document.createElement('p');
+      creatorCredit.textContent = 'Created, Designed & Developed by Tejaswin P';
+      const creatorCopyright = document.createElement('p');
+      creatorCopyright.textContent = '© 2026 Tejaswin P. All Rights Reserved.';
+      const aboutLink = document.createElement('a');
+      aboutLink.href = 'hydra-about.html';
+      aboutLink.textContent = 'About HYDRA';
+      creator.append(creatorTitle, creatorCredit, creatorCopyright, aboutLink);
+      win.querySelector('.help-panel').append(creator);
       const loadSetting = (key, fallback) => localStorage.getItem(key) ?? fallback;
       win.querySelector('#voiceEnabled').checked = loadSetting('hydra.settings.voiceEnabled', 'true') === 'true';
       win.querySelector('#wakeEnabled').checked = loadSetting('hydra.settings.wakeEnabled', 'true') === 'true';

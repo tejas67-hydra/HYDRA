@@ -740,6 +740,15 @@ export function renderSettings(container) {
         ]),
         el('div', { class: 'set-row__control' }, [offlineChip]),
       ]),
+      el('div', { class: 'set-row' }, [
+        el('div', { class: 'set-row__text' }, [
+          el('strong', {}, 'Created, Designed & Developed by Tejaswin P'),
+          el('span', {}, '© 2026 Tejaswin P. All Rights Reserved.'),
+        ]),
+        el('div', { class: 'set-row__control' }, [
+          el('a', { class: 'btn btn--ghost btn--sm', href: 'hydra-about.html' }, 'About HYDRA'),
+        ]),
+      ]),
     ],
   });
 

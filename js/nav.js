@@ -8,6 +8,7 @@
 (function () {
   if (window.__hydraNavLoaded) return;
   window.__hydraNavLoaded = true;
+  console.info('Created, Designed & Developed by Tejaswin P — © 2026 Tejaswin P. All Rights Reserved.');
 
   const APPS = [
     { id: 'companion', name: 'Companion', href: 'index.html', tag: 'Voice, vision, presence' },
@@ -52,6 +53,10 @@
     font-size: 11px; text-transform: uppercase; color: #d8b4fe; padding-right: 6px; white-space: nowrap;
   }
   #hydra-nav .nav-brand b { color: #efe8ff; letter-spacing: .1em; }
+  #hydra-nav .nav-creator {
+    color: #a99bc9; font-size: 9px; font-weight: 500; letter-spacing: .02em;
+    text-transform: none; border-left: 1px solid rgba(168, 85, 247, .3); padding-left: 7px;
+  }
   #hydra-nav .nav-sep { width: 1px; height: 22px; background: rgba(168, 85, 247, .25); flex: none; }
   #hydra-nav button.nav-btn {
     display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px;
@@ -146,6 +151,7 @@
   }
   @media (max-width: 720px) {
     #hydra-nav .nav-brand b, #hydra-nav .nav-who, #hydra-nav .nav-label { display: none; }
+    #hydra-nav .nav-creator { display: none; }
     #hydra-nav .nav-search { max-width: none; }
   }
   `;
@@ -159,7 +165,7 @@
   nav.id = 'hydra-nav';
   nav.setAttribute('aria-label', 'HYDRA navigation');
   nav.innerHTML = `
-    <a class="nav-brand" href="index.html"><b>HYDRA</b><span>${current.name}</span></a>
+    <a class="nav-brand" href="index.html" title="Created, Designed &amp; Developed by Tejaswin P"><b>HYDRA</b><span>${current.name}</span><small class="nav-creator">by Tejaswin P</small></a>
     <span class="nav-sep" aria-hidden="true"></span>
     <div id="hydra-nav-switch"></div>
     <div class="nav-search">

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#08050f" />
+  <meta name="description" content="Learn about HYDRA and its creator, Tejaswin P." />
+  <meta name="author" content="Tejaswin P" />
+  <meta name="creator" content="Tejaswin P" />
+  <meta name="copyright" content="© 2026 Tejaswin P. All Rights Reserved." />
+  <title>About HYDRA · Tejaswin P</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 16px/1.65 "Segoe UI", system-ui, sans-serif;
+      color: #efe8ff;
+      background: #08050f;
+      --muted: #a99bc9;
+      --line: rgba(192, 132, 252, .24);
+      --accent: #d8b4fe;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: clamp(18px, 5vw, 52px);
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(800px 500px at 12% 0, rgba(124, 58, 237, .27), transparent 65%),
+        radial-gradient(700px 460px at 100% 100%, rgba(56, 189, 248, .1), transparent 65%),
+        #08050f;
+    }
+    main { width: min(760px, 100%); }
+    .panel {
+      padding: clamp(24px, 6vw, 56px);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: linear-gradient(145deg, rgba(24, 14, 40, .94), rgba(11, 7, 19, .96));
+      box-shadow: 0 30px 90px rgba(0, 0, 0, .45), inset 0 1px rgba(255, 255, 255, .04);
+    }
+    .eyebrow { color: var(--accent); font: 700 11px/1.5 Consolas, monospace; letter-spacing: .2em; }
+    h1 { margin: 12px 0; font-size: clamp(32px, 8vw, 58px); line-height: 1.05; letter-spacing: -.04em; }
+    .byline { margin: 22px 0 4px; color: var(--accent); font-size: clamp(15px, 3.3vw, 19px); font-weight: 650; }
+    .copyright { margin: 0; color: var(--muted); font-size: 13px; }
+    .description { max-width: 62ch; margin: 24px 0 0; color: #c9bddc; }
+    nav { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+    nav a {
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #e9d5ff;
+      background: rgba(168, 85, 247, .08);
+      font-size: 13px;
+      text-decoration: none;
+    }
+    nav a:hover, nav a:focus-visible { background: rgba(168, 85, 247, .2); outline: 2px solid transparent; }
+    .home { display: inline-block; margin-top: 28px; color: var(--muted); font-size: 13px; }
+    @media (max-width: 420px) { .panel { border-radius: 18px; } nav a { flex: 1 1 40%; text-align: center; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="panel" aria-labelledby="about-title">
+      <div class="eyebrow">HYDRA · CREATOR &amp; PROJECT</div>
+      <h1 id="about-title">Built for a more personal web.</h1>
+      <p class="byline">Created, Designed &amp; Developed by Tejaswin P</p>
+      <p class="copyright">© 2026 Tejaswin P. All Rights Reserved.</p>
+      <p class="description">HYDRA brings its Companion, Workspace, and Classic experiences together in one evolving web application. This page is the home for HYDRA’s creator credit and project links.</p>
+      <nav aria-label="HYDRA apps">
+        <a href="index.html">Companion</a>
+        <a href="emo.html">Workspace</a>
+        <a href="fullhydra.html">Classic</a>
+        <a href="install.html">Install HYDRA</a>
+      </nav>
+      <a class="home" href="index.html">← Return to HYDRA</a>
+    </section>
+  </main>
+</body>
+</html>

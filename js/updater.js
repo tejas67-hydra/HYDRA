@@ -6,8 +6,8 @@
 import { bus } from './utils.js';
 import { storage } from './storage.js';
 
-export const VERSION = '2.10.5';
-export const BUILD = '2026.12.09';
+export const VERSION = '2.10.6';
+export const BUILD = '2026.12.11';
 const CHECK_KEY = 'updater.lastCheck';
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
 

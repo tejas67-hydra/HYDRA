@@ -181,6 +181,29 @@ body.auth-locked .toast-stack { display: none; }
   color: #6f6688;
   text-align: center;
 }
+.auth__creator {
+  margin: 10px 0 0;
+  color: #d8b4fe;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.5;
+  text-align: center;
+}
+.auth__creator span {
+  display: block;
+  margin-top: 2px;
+  color: #8f83ab;
+  font-size: 9px;
+  font-weight: 400;
+}
+.auth__about {
+  margin-top: 8px;
+  color: #a99bc9;
+  font-size: 11px;
+  text-decoration-color: rgba(192, 132, 252, .45);
+  text-underline-offset: 3px;
+}
+.auth__about:hover { color: #e9d5ff; }
 
 @media (max-width: 520px) {
   .auth__card { padding: 28px 20px 22px; border-radius: 20px; }

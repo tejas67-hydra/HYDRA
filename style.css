@@ -324,6 +324,19 @@ body::after {
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
+.boot__creator {
+  margin: 10px 0 0;
+  color: var(--text, #efe8ff);
+  font-size: clamp(9px, 2.4vw, 11px);
+  line-height: 1.5;
+  letter-spacing: .04em;
+}
+.boot__creator span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-dim, #a99bc9);
+  font-size: 9px;
+}
 .boot__progress {
   margin-top: 30px;
   width: min(340px, 70vw);

@@ -1,9 +1,9 @@
 /* HYDRA service worker — offline shell, runtime caching for local assets. */
-const CACHE = 'hydra-v2.10.5';
+const CACHE = 'hydra-v2.10.6';
 const CORE = [
   './', './index.html', './style.css', './hydra.bundle.js', './script.js',
   './js/nav.js', './js/config.js', './js/profile-studio.js', './emo.html', './fullhydra.html',
-  './account.html', './profile.html',
+  './account.html', './profile.html', './hydra-about.html',
   './hydra-animation.mp4',
   './manifest.webmanifest', './manifest.companion.json', './manifest.workspace.json',
   './manifest.classic.json', './manifest.suite.json', './install.html', './install-app.html',

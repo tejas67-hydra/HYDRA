@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="author" content="Tejaswin P" />
+<meta name="creator" content="Tejaswin P" />
+<meta name="copyright" content="© 2026 Tejaswin P. All Rights Reserved." />
 <title>HYDRA Workspace</title>
 <meta name="theme-color" content="#0b0714" />
 <link rel="icon" href="assets/icons/hydra-icon-192.png" type="image/png" />
@@ -95,6 +98,13 @@
   .auth-msg { min-height: 16px; font-size: 12px; color: var(--warn); margin: 0; text-align: center; }
   .locked .alt { font-size: 12px; color: var(--muted); margin-top: 14px; }
   .locked .alt a { color: var(--accent); }
+  .creator-credit { margin: 12px 0 0; color: #d8b4fe; font-size: 11px; font-weight: 650; line-height: 1.5; text-align: center; }
+  .creator-credit small { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; font-weight: 400; }
+  .creator-about { display: inline-block; margin-top: 8px; color: #d8b4fe; font-size: 11px; text-underline-offset: 3px; }
+  .creator-footer { margin: 24px auto 0; color: var(--muted); font-size: 10px; line-height: 1.6; text-align: center; }
+  .creator-footer strong { color: #d8b4fe; }
+  .creator-footer small { display: block; font-size: 9px; }
+  .creator-footer a { color: inherit; }
   a.primary { text-decoration: none; display: inline-block; }
   .fade-out { animation: fadeOut .42s ease forwards; }
   @keyframes fadeOut { to { opacity: 0; filter: blur(14px); transform: scale(.96); } }
@@ -155,6 +165,7 @@
         <ul id="notifications"></ul>
       </section>
     </div>
+    <footer class="creator-footer"><strong>Created, Designed &amp; Developed by Tejaswin P</strong><small>© 2026 Tejaswin P. All Rights Reserved. · <a href="hydra-about.html">About HYDRA</a></small></footer>
   </main>
 
   <section class="locked" id="locked" hidden>
@@ -172,6 +183,8 @@
     </form>
     <button class="chip" id="auth-guest" type="button">Continue as guest</button>
     <p class="alt">Forgot the password? <a href="account.html">Reset it on the account page</a>.</p>
+    <p class="creator-credit">Created, Designed &amp; Developed by Tejaswin P<small>© 2026 Tejaswin P. All Rights Reserved.</small></p>
+    <a class="creator-about" href="hydra-about.html">About HYDRA</a>
   </section>
 </div>
 <div class="toast" id="toast"></div>
